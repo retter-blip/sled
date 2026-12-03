@@ -1174,7 +1174,7 @@ V.about = () => {
     ${no('Шифрование, MDM, подпись пакета: средствами ФМП в целевой версии')}</div></section>
   <section class="sec"><h2>Перенос в модуль ФМП</h2><p>Без изменений переносятся формат пакета знаний, параметры и тестовый набор С1–С4 + Unit Rig. Интегратор повторяет движок на платформе и прогоняет тот же тест: числа обязаны совпасть с эталоном Python до 0,001.</p>
   <div class="panel"><dl class="kv"><dt>Версия</dt><dd>${KB.meta.version}</dd><dt>Дата</dt><dd>${KB.meta.date}</dd><dt>Эталон</dt><dd class="mono">${KB.meta.ref}</dd></dl>
-  <p class="small" style="margin-top:8px">Прототип собран командой POWER RANGERS с помощью ИИ-инструментов, как раскрыто в презентации. Логика и числа проверяются эталоном на Python.</p></div></section>`;
+  <p class="small" style="margin-top:8px">Прототип собран командой POWER RANGERS. Логика и числа проверяются эталоном на Python.</p></div></section>`;
   return { title: 'О прототипе', sub: 'СЛЕД — Система Локальной Экспертной Диагностики', html };
 };
 V.notfound = () => ({ title: 'Не найдено', sub: '', html: `<p>Такого экрана нет.</p><a class="btn pri block" href="#queue">К очереди смены</a>`, back: '#queue' });
