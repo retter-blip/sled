@@ -195,6 +195,8 @@ ul.plain li{margin:4px 0;font-size:15.5px;line-height:1.35}
 .checks .cm{font-size:14px;color:var(--muted);text-align:right;white-space:nowrap}
 .checks .cs{grid-column:2 / -1;font-size:13.5px;color:var(--muted)}
 .draft{width:100%;min-height:220px;resize:vertical;border-radius:12px;border:1px solid var(--line-2);background:var(--bg-2);padding:12px;font-family:Consolas,'Roboto Mono','Noto Sans Mono',monospace;font-size:13.5px;line-height:1.45;color:var(--text)}
+/* iPhone: Safari увеличивает страницу при фокусе в поле со шрифтом < 16 px */
+@supports (-webkit-touch-callout:none){.draft{font-size:16px}}
 .decision{display:grid;gap:10px}
 .btn.agree{background:var(--data);border-color:var(--data);color:#00262A}
 .reasons{display:grid;gap:8px;margin-top:4px}
