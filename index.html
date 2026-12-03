@@ -1,0 +1,1251 @@
+<!doctype html>
+<html lang="ru" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; font-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="theme-color" content="#0D1B3A">
+<meta name="description" content="СЛЕД — Система Локальной Экспертной Диагностики. Офлайн-прототип агента для «Мобильного ТОРО».">
+<title>СЛЕД — офлайн-агент</title>
+<style>
+:root{
+  --bg:#0D1B3A; --bg-2:#091530; --surface:#132550; --surface-2:#1A3062; --line:#2A4377; --line-2:#3B5793;
+  --text:#EEF3FA; --muted:#B3C0D8; --faint:#8494B2;
+  --accent:#F2A21B; --accent-text:#F2A21B; --accent-ink:#1B1204; --data:#00B3BC; --data-text:#21C6CF;
+  --s:#D2432C; --p2:#E08A12; --p1:#C9A400; --p0:#8A96AA; --s-ink:#FFFFFF; --pp-ink:#101A2E;
+  --ok:#3DBB83; --bad:#F0644C; --frame:#030814; --page:#060E22;
+  color-scheme: dark;
+}
+:root[data-theme="light"]{
+  --bg:#EEF2F8; --bg-2:#E2E8F2; --surface:#FFFFFF; --surface-2:#F3F6FB; --line:#C6D0E0; --line-2:#A9B7CD;
+  --text:#0D1B3A; --muted:#43526E; --faint:#66748F;
+  --accent-text:#985800; --data:#00939B; --data-text:#00737A;
+  --ok:#1D8556; --bad:#C2391F; --frame:#B9C4D6; --page:#D5DDEA;
+  color-scheme: light;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--text);font-family:'Segoe UI',Roboto,'Noto Sans',sans-serif;font-size:17px;line-height:1.42;
+  -webkit-text-size-adjust:100%;text-size-adjust:100%;font-variant-numeric:tabular-nums;-webkit-tap-highlight-color:transparent}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.device{height:100vh;height:100dvh}
+.app{height:100%;display:flex;flex-direction:column;background:var(--bg);overflow:hidden;position:relative}
+@media (min-width:640px) and (min-height:700px){
+  body{background:var(--page);display:flex;align-items:center;justify-content:center}
+  .device{width:432px;height:min(935px,calc(100vh - 40px));padding:10px;border-radius:46px;background:var(--frame);
+    box-shadow:0 0 0 1px rgba(255,255,255,.06),0 30px 80px rgba(0,0,0,.45)}
+  .app{border-radius:36px}
+}
+/* шапка */
+.top{flex:none;display:flex;align-items:center;gap:6px;min-height:68px;padding:6px 6px 6px 10px;background:var(--bg);border-bottom:1px solid var(--line)}
+.top .ttl{flex:1;min-width:0}
+.top .ttl b{display:block;font-size:20px;font-weight:700;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top .ttl span{display:block;font-size:14px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ibtn{flex:none;width:56px;height:56px;border-radius:14px;border:0;background:transparent;display:grid;place-items:center;color:var(--text);cursor:pointer;text-decoration:none}
+.ibtn:active{background:var(--surface-2)}
+.ibtn svg{width:26px;height:26px}
+.mark{flex:none;width:56px;height:56px;display:grid;place-items:center}
+.mark svg{width:40px;height:40px}
+main{flex:1;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;padding:14px 16px 28px;overscroll-behavior:contain}
+.tabs{flex:none;display:grid;grid-template-columns:repeat(3,1fr);background:var(--bg-2);border-top:1px solid var(--line)}
+.tabs a{min-height:60px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--muted);text-decoration:none;font-size:14px;font-weight:600}
+.tabs a svg{width:24px;height:24px}
+.tabs a[aria-current="page"]{color:var(--accent-text)}
+.offline{flex:none;display:flex;gap:8px;align-items:center;justify-content:center;padding:7px 14px calc(8px + env(safe-area-inset-bottom));
+  background:var(--bg-2);color:var(--muted);font-size:13.5px;line-height:1.3;text-align:center;border-top:1px solid var(--line)}
+.offline i{flex:none;width:9px;height:9px;border-radius:50%;background:var(--data);box-shadow:0 0 0 3px rgba(0,179,188,.22)}
+/* общие */
+h2{font-size:19px;margin:22px 0 10px;line-height:1.25}
+h2:first-child{margin-top:4px}
+h3{font-size:17px;margin:18px 0 8px}
+p{margin:0 0 10px}
+.muted{color:var(--muted)}
+.small{font-size:14.5px;color:var(--muted)}
+.nw{white-space:nowrap}
+.mono{font-family:Consolas,'Roboto Mono','Noto Sans Mono',monospace;font-size:14px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px}
+.panel + .panel{margin-top:12px}
+.sec{margin-top:22px}
+.sec > h2{margin-top:0}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:56px;padding:10px 18px;border-radius:14px;border:2px solid var(--line-2);
+  background:var(--surface-2);color:var(--text);font-weight:650;font-size:17px;text-decoration:none;cursor:pointer;text-align:center;line-height:1.2}
+.btn:active{transform:translateY(1px)}
+.btn svg{width:22px;height:22px;flex:none}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.ghost{background:transparent}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.btn.block{width:100%}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.row3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.row3 .btn{padding:8px 6px;font-size:15.5px;flex-direction:column;gap:3px}
+/* приоритет: всегда цвет + значок + текст */
+.lv{display:inline-flex;align-items:center;gap:6px;border-radius:9px;padding:4px 10px 4px 7px;font-weight:750;font-size:15px;line-height:1.2;white-space:nowrap}
+.lv svg{width:18px;height:18px;flex:none}
+.lv.s{background:var(--s);color:var(--s-ink)}
+.lv.p2{background:var(--p2);color:var(--pp-ink)}
+.lv.p1{background:var(--p1);color:var(--pp-ink)}
+.lv.p0{background:var(--p0);color:var(--pp-ink)}
+.lv.lg{font-size:17px;padding:7px 13px 7px 9px;border-radius:11px}
+.lv.lg svg{width:22px;height:22px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;min-height:30px;padding:3px 10px;border-radius:8px;border:1px solid var(--line-2);font-size:14px;font-weight:650;color:var(--text);background:transparent}
+.chip.s{border-color:var(--s);color:var(--text)}
+.ev{font-size:12.5px;font-weight:700;border-radius:5px;padding:1px 6px;vertical-align:2px;white-space:nowrap;border:1px solid currentColor}
+.ev.d{color:var(--accent-text)}
+.ev.k{color:var(--muted)}
+.ev.r{color:var(--data-text)}
+/* смена */
+.tally{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}
+.tally div{border-radius:14px;padding:9px 6px 8px;text-align:center;border:2px solid transparent;background:var(--surface)}
+.tally b{display:block;font-size:26px;line-height:1.05;font-weight:800}
+.tally span{display:inline-flex;align-items:center;gap:4px;font-size:14px;font-weight:700}
+.tally svg{width:16px;height:16px}
+.tally .s{border-color:var(--s)} .tally .s span{color:#FF8C77}
+.tally .p2{border-color:var(--p2)} .tally .p2 span{color:var(--p2)}
+.tally .p1{border-color:var(--p1)} .tally .p1 span{color:#E2C21D}
+.tally .p0{border-color:var(--p0)} .tally .p0 span{color:var(--muted)}
+:root[data-theme="light"] .tally .s span{color:#B4321D}
+:root[data-theme="light"] .tally .p2 span{color:#9A5A06}
+:root[data-theme="light"] .tally .p1 span{color:#7A6400}
+.note{font-size:14.5px;color:var(--muted);margin:0 0 4px}
+.grp{display:flex;align-items:center;gap:10px;margin:20px 0 4px}
+.grp p{margin:0;font-size:15px;color:var(--muted);line-height:1.3}
+.mcard{display:grid;grid-template-columns:50px 1fr;border-radius:16px;overflow:hidden;background:var(--surface);border:1px solid var(--line);margin-top:10px}
+.rail{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:6px;padding:16px 0;font-weight:800;font-size:18px}
+.rail svg{width:26px;height:26px}
+.mcard.s .rail{background:var(--s);color:var(--s-ink)}
+.mcard.p2 .rail{background:var(--p2);color:var(--pp-ink)}
+.mcard.p1 .rail{background:var(--p1);color:var(--pp-ink)}
+.mcard.p0 .rail{background:var(--p0);color:var(--pp-ink)}
+.rail small{font-size:11.5px;font-weight:700;writing-mode:vertical-rl;transform:rotate(180deg);letter-spacing:.02em;margin-top:4px;opacity:.9}
+.mbody{padding:12px 12px 12px 12px;min-width:0}
+.mtop{display:flex;align-items:center;gap:10px}
+.plate{flex:none;font-weight:800;font-size:25px;line-height:1;letter-spacing:.01em;padding:7px 8px 6px;border:2.5px solid var(--text);border-radius:7px;min-width:64px;text-align:center}
+.plate.txt{font-size:18px;padding:9px 7px 8px}
+.plate.big{font-size:34px;padding:9px 11px 8px;min-width:92px}
+.plate.big.txt{font-size:24px;padding:13px 9px 11px}
+.mid{flex:1;min-width:0}
+.mid b{display:block;font-size:17px;line-height:1.2}
+.mid span{display:block;font-size:14px;color:var(--muted);line-height:1.3}
+.mel{flex:none;text-align:right}
+.mel b{display:block;font-size:19px;font-weight:800;line-height:1.1;color:var(--data-text)}
+.mel span{display:block;font-size:12.5px;color:var(--muted);line-height:1.2}
+.mhyp{display:flex;justify-content:space-between;gap:10px;margin:10px 0 8px;font-size:15.5px;line-height:1.3}
+.mhyp b{flex:none;font-size:16px}
+.mcard .btn{margin-top:10px;min-height:56px;background:transparent;border-color:var(--accent);color:var(--accent-text)}
+.mcard .btn:active{background:var(--accent);color:var(--accent-ink)}
+.demo{font-size:12.5px;font-weight:700;color:var(--accent-text);border:1px solid currentColor;border-radius:5px;padding:0 5px;margin-left:4px;vertical-align:1px}
+/* паспорт */
+.hero{display:flex;gap:14px;align-items:center}
+.hero .h-model{font-size:20px;font-weight:750;line-height:1.2}
+.verdict{display:flex;flex-direction:column;gap:8px;margin:14px 0 12px;padding:12px 14px;border-radius:16px;background:var(--surface);border:2px solid var(--line)}
+.verdict.s{border-color:var(--s)} .verdict.p2{border-color:var(--p2)} .verdict.p1{border-color:var(--p1)} .verdict.p0{border-color:var(--p0)}
+.verdict b{font-size:17px;line-height:1.3}
+.verdict > .lv{align-self:flex-start}
+.verdict .small{margin:0}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:4px;margin-bottom:10px}
+.seg button{min-height:48px;border-radius:10px;border:0;background:transparent;font-weight:650;font-size:15.5px;cursor:pointer;color:var(--muted)}
+.seg button[aria-pressed="true"]{background:var(--surface-2);color:var(--text);box-shadow:inset 0 0 0 2px var(--accent)}
+.nodes{list-style:none;margin:0;padding:0}
+.nodes li{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:9px 0;border-bottom:1px solid var(--line)}
+.nodes li:last-child{border-bottom:0}
+.nodes .nn{font-size:15.5px;line-height:1.25}
+.nodes .nk{font-size:14px;color:var(--muted);text-align:right;white-space:nowrap}
+.nodes .nb{grid-column:1 / -1;display:flex;align-items:center;gap:10px}
+.bar{flex:1;height:10px;border-radius:6px;background:var(--bg-2);overflow:hidden;border:1px solid var(--line)}
+.bar i{display:block;height:100%;background:var(--data);border-radius:6px}
+.bar.s i{background:var(--s)} .bar.p2 i{background:var(--p2)} .bar.p1 i{background:var(--p1)}
+.nodes .ni{flex:none;width:38px;text-align:right;font-weight:800;font-size:17px}
+.trail{position:relative;padding:4px 0 2px 30px}
+.trail::before{content:"";position:absolute;left:8px;top:14px;bottom:14px;border-left:2px dashed var(--line-2)}
+.trail .st{position:relative;padding:4px 0 10px}
+.trail .st::before{content:"";position:absolute;left:-29px;top:7px;width:14px;height:14px;border-radius:50%;background:var(--bg);border:3px solid var(--data)}
+.trail .st.hot::before{border-color:var(--accent);background:var(--accent)}
+.trail .st b{display:block;font-size:14px;color:var(--muted);font-weight:650}
+.trail .st span{font-size:15.5px;line-height:1.3}
+.kv{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:7px 12px;font-size:15.5px}
+.kv dt{color:var(--muted)} .kv dd{margin:0;text-align:right;font-weight:650}
+ul.plain{margin:0;padding-left:20px}
+ul.plain li{margin:4px 0;font-size:15.5px;line-height:1.35}
+.datebar{display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px;scrollbar-width:none}
+.datebar button{flex:none;min-height:48px;min-width:64px;border-radius:12px;border:1px solid var(--line-2);background:var(--surface);font-weight:650;font-size:15px;cursor:pointer}
+.datebar button[aria-pressed="true"]{border:2px solid var(--accent);color:var(--accent-text)}
+/* диагноз */
+.hyp{margin:0;padding:0;list-style:none}
+.hyp li{padding:8px 0;border-bottom:1px solid var(--line)}
+.hyp li:last-child{border-bottom:0}
+.hyp .hl{display:flex;justify-content:space-between;gap:10px;font-size:15.5px;line-height:1.3;margin-bottom:6px}
+.hyp .hl b{flex:none;font-size:16.5px}
+.hyp li:first-child .hl span{font-weight:700}
+.hyp li:first-child .bar i{background:var(--data)}
+.hyp .bar i{background:var(--faint)}
+.why{display:flex;flex-direction:column;gap:8px}
+.why .w{border-left:3px solid var(--line-2);padding:2px 0 2px 10px}
+.why .w.rule{border-left-color:var(--accent)}
+.why .w b{display:block;font-size:15.5px;line-height:1.3}
+.why .w span{display:block;font-size:14px;color:var(--muted);line-height:1.35}
+.checks{list-style:none;margin:0;padding:0;counter-reset:c}
+.checks li{display:grid;grid-template-columns:34px 1fr auto;gap:4px 10px;align-items:start;padding:10px 0;border-bottom:1px solid var(--line)}
+.checks li:last-child{border-bottom:0}
+.checks li::before{counter-increment:c;content:counter(c);display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--surface-2);border:2px solid var(--data);font-weight:800;font-size:15px}
+.checks li.mand::before{content:"!";border-color:var(--s)}
+.checks .ct{font-size:15.5px;line-height:1.3}
+.checks .cm{font-size:14px;color:var(--muted);text-align:right;white-space:nowrap}
+.checks .cs{grid-column:2 / -1;font-size:13.5px;color:var(--muted)}
+.draft{width:100%;min-height:220px;resize:vertical;border-radius:12px;border:1px solid var(--line-2);background:var(--bg-2);padding:12px;font-family:Consolas,'Roboto Mono','Noto Sans Mono',monospace;font-size:13.5px;line-height:1.45;color:var(--text)}
+.decision{display:grid;gap:10px}
+.btn.agree{background:var(--data);border-color:var(--data);color:#00262A}
+.reasons{display:grid;gap:8px;margin-top:4px}
+.reasons button{min-height:56px;text-align:left;justify-content:flex-start}
+.log{list-style:none;margin:0;padding:0}
+.log li{padding:8px 0;border-bottom:1px solid var(--line);font-size:14.5px;line-height:1.35}
+.log li:last-child{border-bottom:0}
+.log b{font-weight:700}
+.toast{position:absolute;left:16px;right:16px;bottom:124px;padding:14px 16px;border-radius:14px;background:var(--text);color:var(--bg);font-weight:650;font-size:15.5px;box-shadow:0 10px 30px rgba(0,0,0,.35);opacity:0;transform:translateY(8px);transition:opacity .2s,transform .2s;pointer-events:none;z-index:5}
+.toast.on{opacity:1;transform:none}
+/* наблюдение */
+.signs{display:grid;gap:8px}
+.sign{display:flex;align-items:center;gap:12px;min-height:56px;padding:10px 14px;border-radius:14px;border:2px solid var(--line-2);background:var(--surface);text-align:left;cursor:pointer;font-size:16px;line-height:1.3;width:100%}
+.sign .box{flex:none;width:26px;height:26px;border-radius:7px;border:2px solid var(--line-2);display:grid;place-items:center}
+.sign .box svg{width:18px;height:18px;opacity:0}
+.sign[aria-pressed="true"]{border-color:var(--data);background:var(--surface-2)}
+.sign[aria-pressed="true"] .box{background:var(--data);border-color:var(--data);color:#00262A}
+.sign[aria-pressed="true"] .box svg{opacity:1}
+.sign .tag{margin-left:auto;flex:none;font-size:13px;font-weight:700;color:var(--accent-text)}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.field label{display:block;font-size:14.5px;color:var(--muted);margin-bottom:4px;line-height:1.25}
+.field input{width:100%;min-height:56px;border-radius:12px;border:2px solid var(--line-2);background:var(--surface);padding:8px 12px;font-size:19px;font-weight:650}
+.field input:focus{border-color:var(--accent);outline:none}
+.sysgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.sysgrid button{min-height:64px;border-radius:14px;border:2px solid var(--line-2);background:var(--surface);font-weight:650;font-size:15.5px;line-height:1.25;cursor:pointer;padding:8px 10px;text-align:left}
+.sysgrid button[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.sysgrid button small{display:block;font-weight:500;font-size:13px;color:var(--muted)}
+/* ЕТО */
+.etohead{position:sticky;top:-14px;z-index:2;margin:-14px -16px 10px;padding:10px 16px;background:var(--bg);border-bottom:1px solid var(--line);display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.etohead div{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:6px 8px;text-align:center}
+.etohead b{display:block;font-size:21px;font-weight:800;line-height:1.15}
+.etohead span{display:block;font-size:12.5px;color:var(--muted);line-height:1.2}
+.blk{margin-top:16px}
+.blk h2{display:flex;align-items:center;gap:8px;margin:0 0 4px;font-size:17.5px}
+.blk h2 svg{width:20px;height:20px}
+.blk > p{font-size:14.5px;color:var(--muted);margin:0 0 6px}
+.op{display:grid;grid-template-columns:46px 1fr;gap:4px 10px;padding:10px 0;border-bottom:1px solid var(--line);align-items:start}
+.op:last-child{border-bottom:0}
+.op .on{font-weight:800;font-size:15px;text-align:center;border:2px solid var(--line-2);border-radius:9px;padding:5px 0}
+.op.safe .on{border-color:var(--s)}
+.op.focus .on{border-color:var(--accent);color:var(--accent-text)}
+.op .ot{font-size:15.5px;line-height:1.3}
+.op .om{font-size:13.5px;color:var(--muted);margin-top:3px}
+.op .ob{grid-column:2;display:flex;gap:8px;align-items:center;margin-top:6px}
+.op .ob .btn{min-height:56px;flex:1;font-size:16px}
+.op.done .on{background:var(--data);border-color:var(--data);color:#00262A}
+.op.formal .on{background:var(--p2);border-color:var(--p2);color:var(--pp-ink)}
+.flag{font-size:13px;font-weight:750;border-radius:6px;padding:2px 7px;background:var(--p2);color:var(--pp-ink)}
+.flag.ok{background:transparent;border:1px solid var(--ok);color:var(--ok)}
+.banner{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:14px;border:2px solid var(--s);background:var(--surface);font-size:15px;line-height:1.35}
+.banner svg{flex:none;width:24px;height:24px;color:var(--s)}
+.banner.info{border-color:var(--line-2)} .banner.info svg{color:var(--data)}
+/* апробация */
+.summary{border-radius:18px;padding:16px;border:2px solid var(--ok);background:var(--surface)}
+.summary.bad{border-color:var(--bad)}
+.summary .big{font-size:34px;font-weight:850;line-height:1.1}
+.summary .big em{display:block;font-style:normal;color:var(--ok);font-size:21px;font-weight:800;margin-top:4px}
+.summary.bad .big em{color:var(--bad)}
+.summary p{margin:6px 0 0;font-size:14.5px;color:var(--muted)}
+.minis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.minis div{background:var(--bg-2);border-radius:12px;padding:8px;text-align:center}
+.minis b{display:block;font-size:19px;font-weight:800}
+.minis span{font-size:12.5px;color:var(--muted);line-height:1.2;display:block}
+table.t{width:100%;border-collapse:collapse;font-size:14px;line-height:1.3}
+table.t th{text-align:left;font-weight:700;color:var(--muted);font-size:13px;padding:6px 6px 6px 0;border-bottom:1px solid var(--line-2);vertical-align:bottom}
+table.t td{padding:7px 6px 7px 0;border-bottom:1px solid var(--line);vertical-align:top}
+table.t td.r,table.t th.r{text-align:right;white-space:nowrap}
+table.t td:last-child,table.t th:last-child{padding-right:0}
+.ok{color:var(--ok);font-weight:800}
+.bad{color:var(--bad);font-weight:800}
+.chart{display:block;width:100%;height:auto}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13.5px;color:var(--muted);margin-top:6px}
+.legend i{display:inline-block;width:22px;height:0;border-top:3px solid var(--data);vertical-align:middle;margin-right:5px}
+.legend i.d{border-top:2.5px dashed var(--faint)} .legend i.o{border-top:2.5px dotted var(--accent)}
+details{border:1px solid var(--line);border-radius:14px;background:var(--surface);margin-top:12px}
+details summary{min-height:56px;display:flex;align-items:center;padding:0 14px;font-weight:650;cursor:pointer;list-style:none}
+details summary::-webkit-details-marker{display:none}
+details summary::after{content:"+";margin-left:auto;font-size:22px;color:var(--muted)}
+details[open] summary::after{content:"−"}
+details .inner{padding:0 14px 12px}
+.sit{margin-top:14px}
+.sit h3{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 6px;font-size:16.5px}
+.facts{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14.5px;margin-top:8px;color:var(--muted)}
+.facts b{color:var(--text)}
+/* о прототипе */
+.formula{background:var(--bg-2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:15.5px;line-height:1.5;margin:6px 0 10px}
+.formula b{display:block;font-size:14px;color:var(--muted);font-weight:650;margin-bottom:2px}
+.formula i{font-style:normal;color:var(--data-text);font-weight:650}
+pre.kb{margin:0;background:var(--bg-2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-family:Consolas,'Roboto Mono','Noto Sans Mono',monospace;font-size:13px;line-height:1.45;white-space:pre-wrap;word-break:break-word}
+.yesno{display:grid;gap:8px}
+.yesno div{display:grid;grid-template-columns:28px 1fr;gap:8px;align-items:start;font-size:15px;line-height:1.35}
+.yesno svg{width:22px;height:22px;margin-top:1px}
+.yesno .y svg{color:var(--ok)} .yesno .n svg{color:var(--p0)}
+.shot body{display:block;background:var(--bg)}
+.shot .device{width:var(--shot-w);height:100vh;padding:0;border-radius:0;box-shadow:none;background:var(--bg)}
+.shot .app{border-radius:0}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="device"><div class="app" id="app">
+  <header class="top" id="top"></header>
+  <main id="view" tabindex="-1"></main>
+  <nav class="tabs" id="tabs" aria-label="Разделы">
+    <a href="#queue" data-tab="queue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Смена</a>
+    <a href="#test" data-tab="test"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3"/><path d="M7.5 15h9"/></svg>Апробация</a>
+    <a href="#about" data-tab="about"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>О прототипе</a>
+  </nav>
+  <div class="offline" role="status"><i aria-hidden="true"></i><span>Офлайн · 0 исходящих соединений · решение принимает механик (ФНП № 505)</span></div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</div></div>
+<script>
+'use strict';
+const SRC_BYTES = (() => { try { return new TextEncoder().encode('<!doctype html>\n' + document.documentElement.outerHTML).length; } catch (e) { return 0; } })();
+const NB = ' ';
+
+/* =====================================================================
+   ПАКЕТ ЗНАНИЙ (KB). В целевой версии — подписанный JSON, раздаётся
+   на планшеты штатным механизмом обновления ФМП. Числа LR и априоров —
+   экспертные [Д], калибруются по SAP; параметры совпадают с agent_ref.py.
+   ===================================================================== */
+const KB = {
+  meta: { name: 'СЛЕД', format: 'sled-kb/1', version: '0.9.0', date: '03.12.2026', ref: 'calc/agent_ref.py' },
+  params: { TAU: 0.6, RHO_CORR: 0.85, TH_P1: 0.10, TH_P2: 0.35, S_REPL: 0.35, P0: 0.04,
+            K_SHTREK: { winter: 1.20, summer: 1.13 }, FORMAL: 0.30, FOCUS_MAX_S: 120, FOCUS_MAX_N: 3, R03_MH: 500, R04_REFILLS: 2 },
+  cost: { '90': 12.4207, '136': 9.8685, 'ld': 93.8443 },          // тыс. у.е./ч простоя [К], прил. 07 «Простои»
+  costName: { '90': 'самосвал 90 т', '136': 'самосвал 136 т', 'ld': 'погрузочная техника' },
+  kv: { truck: 0.85, loader: 1.0 },                                // доля часа, реально теряемая парком [Д]
+  tav: { 'CAT 785D': 22.1, 'Unit Rig МТ3300АС': 15.4, 'БелАЗ 7513N': 19.4, 'БелАЗ 7558N': 19.3, 'Liebherr R-980': 24.0 }, // ч, цикл М5 [К]; погрузочная 24 ч [Д]
+  levels: {
+    S:  { code: 'S',  cls: 's',  name: 'Безопасность', act: 'ЕТО не закрывается без записи решения ответственного лица' },
+    P2: { code: 'П2', cls: 'p2', name: 'Диагностика ≤ 72 ч', act: 'диагностика ≤ 72 ч, резерв запчастей, сообщение надёжнику и планировщику' },
+    P1: { code: 'П1', cls: 'p1', name: 'Фокус-проверка', act: 'фокус-проверка на ближайшем ЕТО' },
+    P0: { code: 'П0', cls: 'p0', name: 'Плановый вопрос', act: 'вопрос в следующем ЕТО' }
+  },
+  rules: {
+    'R-S':  { min: 'S',  text: 'Безопасность: тормоза, рулевое, ЭДТ и тяговая цепь, критичные КГШ, трещина несущего элемента, жидкость на горячей поверхности', src: 'ФНП № 505, п. 1170: выпуск только при исправных узлах безопасности' },
+    'R-03': { min: 'P2', text: 'Симптом по узлу вернулся ≤ 500 мч после закрытия М5 или ремонта: причина не устранена', src: 'пакет правил СЛЕД' },
+    'R-04': { min: 'P1', text: '≥ 2 доливов одной жидкости за 14 сут или долив > P90 парка 2 смены подряд: искать утечку', src: 'пакет правил СЛЕД' },
+    'R-05': { min: 'P1', text: 'Наработка узла с поправкой «Штрека» > 90 % ресурса', src: 'пакет правил СЛЕД, программа «Штрек»' },
+    'R-06': { min: 'P1', text: 'Расход топлива > 110 % медианы машины', src: 'пакет правил СЛЕД' },
+    'R-07': { min: 'P1', text: 'Жалоба водителя по узлу ≥ 2 раз за 7 сут', src: 'пакет правил СЛЕД' },
+    'R-09': { min: 'P2', text: 'Фильтр засорился раньше 50 % интервала: вскрыть элемент, лаборатория', src: 'пакет правил СЛЕД' },
+    'R-10': { min: null, text: 'Обслужен не тот узел: риск не сбрасывается', src: 'пакет правил СЛЕД' },
+    'R-11': { min: null, text: 'Абсолютное значение без эталона: LR = 1, запрос эталона (другая сторона, машина той же модели)', src: 'пакет правил СЛЕД; прил. 06: значения — не норматив' }
+  },
+  /* относительный арктический множитель «Штрека»: Айхал / умеренный эталон (shtrek_coeffs.json) */
+  shtrek: {
+    truck: [
+      { g: 'engine', name: 'Двигатель и система охлаждения', w: 1.28, s: 1.167 },
+      { g: 'suspension', name: 'Подвеска: цилиндры, рычаги', w: 1.24, s: 1.07 },
+      { g: 'hoist', name: 'Гидроцилиндры подъёма кузова', w: 1.20, s: 1.13 },
+      { g: 'cab', name: 'Кабина: фильтры, кондиционер, электрика', w: 1.12, s: 1.273 },
+      { g: 'transmission', name: 'Трансмиссия, тяговый генератор', w: 1.20, s: 1.07 },
+      { g: 'frame', name: 'Рама и сцепные узлы', w: 1.20, s: 1.024 },
+      { g: 'axle', name: 'Ведущий мост: редукторы, мотор-колёса', w: 1.12, s: 1.091 },
+      { g: 'tires', name: 'Шины', w: 1.08, s: 1.024 },
+      { g: 'brakes', name: 'Тормозные механизмы', w: 1.04, s: 1.111 },
+      { g: 'body', name: 'Кузов: футеровка, козырёк', w: 1.08, s: 1.0 }
+    ],
+    excavator: [
+      { g: 'ropes', name: 'Гидроцилиндры рабочего оборудования', w: 1.16, s: 1.111 },
+      { g: 'house', name: 'Силовое оборудование: двигатель, приводы', w: 1.16, s: 1.167 },
+      { g: 'cab', name: 'Кабина: фильтры, кондиционер, остекление', w: 1.16, s: 1.231 },
+      { g: 'swing', name: 'Механизм поворота, опорно-поворотный круг', w: 1.16, s: 1.07 },
+      { g: 'tracks', name: 'Гусеничный ход', w: 1.08, s: 1.07 },
+      { g: 'boom', name: 'Стрела: шарниры', w: 1.04, s: 1.13 },
+      { g: 'stick', name: 'Рукоять: пальцы, втулки', w: 1.0, s: 1.07 },
+      { g: 'bucket', name: 'Ковш, зубья, коронки', w: 1.04, s: 1.024 }
+    ]
+  },
+  /* наборы гипотез для дифференциального диагноза (прил. 06: типовые неисправности и учебные ситуации) */
+  sets: {
+    C1: { title: 'С1 БелАЗ 7513N', system: 'Тяговый электропривод', node: 'transmission',
+      names: { H1: 'Перегрев и ограничение мощности: засорение фильтров/воздуховодов обдува ТЭД и шкафа', H2: 'Силовой преобразователь (инвертор, IGBT), срабатывание защит шкафа',
+               H3: 'Тяговый генератор / возбуждение', H4: 'Тяговый электродвигатель (износ, изоляция)', H5: 'Подтормаживание (СТС, колёсные редукторы)',
+               H6: 'ДВС, топливная и впускная системы', H0: 'Дефекта нет (субъективная оценка)' },
+      priors: { H1: .25, H2: .20, H3: .15, H4: .12, H5: .08, H6: .12, H0: .08 },
+      signs: [
+        { id: 'c1_pull', t: 'Не тянет на подъёме под нагрузкой', L: { H1: .9, H2: .85, H3: .8, H4: .7, H5: .7, H6: .8, H0: .2 }, rules: ['R-S'], why: 'тяговая цепь — это и ЭДТ на спуске', src: 'прил. 06, С1: сообщение оператора' },
+        { id: 'c1_rpm', t: 'Обороты ДВС набирает', L: { H1: .8, H2: .8, H3: .7, H4: .8, H5: .8, H6: .15, H0: .9 }, src: 'прил. 06, С1: сообщение оператора' },
+        { id: 'c1_dips', t: 'Провалы тяги при наборе скорости', L: { H1: .5, H2: .7, H3: .5, H4: .4, H5: .2, H6: .4, H0: .2 }, rules: ['R-S'], why: 'тяговая цепь — это и ЭДТ на спуске', src: 'прил. 06, С1: симптомы' },
+        { id: 'c1_trend', t: 'Эпизодически 2 недели, вчера постоянно', L: { H1: .7, H2: .6, H3: .6, H4: .6, H5: .5, H6: .6, H0: .1 }, rules: ['R-07'], src: 'прил. 06, С1: последовательность наблюдений' },
+        { id: 'c1_dust', t: 'Пыльная среда, подъём с грузом', L: { H1: .8, H2: .5, H3: .5, H4: .5, H5: .5, H6: .6, H0: .5 }, src: 'прил. 06, С1: условия эксплуатации' },
+        { id: 'c1_ted', t: 'ТЭД 78–85 °C по пирометру, эталона нет', L: {}, rules: ['R-11'], temp: true, src: 'прил. 06, С1: измерения (не норматив)' }
+      ],
+      checks: [
+        { t: 'Обдув ТАД и фильтры (оп. 9 СОП ЕТО)', min: 2, q: { H1: .9, H2: .2, H3: .2, H4: .2, H5: .1, H6: .1, H0: .1 }, src: 'СОП ЕТО БелАЗ, оп. 9' },
+        { t: 'Пирометр: ТЭД лево/право и машина той же модели', min: 3, q: { H1: .6, H2: .3, H3: .3, H4: .85, H5: .6, H6: .1, H0: .05 }, src: 'правило R-11: нужен эталон' },
+        { t: 'Коды шкафа управления (электрик)', min: 25, q: { H1: .4, H2: .9, H3: .7, H4: .4, H5: .1, H6: .3, H0: .05 }, src: 'прил. 06: коды не считывались' }
+      ],
+      mandatory: [{ t: 'Проверка ЭДТ (класс S): решение о выпуске — за ответственным лицом', src: 'ФНП № 505, пп. 1064, 1170' }],
+      prepare: ['Пирометр, данные машины той же модели для сравнения', 'Электрик со средством чтения кодов шкафа', 'Фильтры обдува ТАД на замену'] },
+    C2: { title: 'С2 CAT 785D', system: 'Гидросистема: течь', node: 'hoist',
+      names: { H1: 'Наружная течь РВД в зоне перетирания (ослабленный крепёж)', H2: 'Вторая скрытая течь (соседние РВД, соединения)',
+               H3: 'Внутренние утечки (цилиндры, насос)', H4: 'Уплотнения гидромоторов / распределителя', H0: '«Нормальное» падение уровня' },
+      priors: { H1: .40, H2: .15, H3: .15, H4: .15, H0: .15 },
+      signs: [
+        { id: 'c2_drops', t: 'Капли масла под машиной на стоянке', L: { H1: .9, H2: .8, H3: .1, H4: .6, H0: .05 }, src: 'прил. 06, С2: сообщение оператора' },
+        { id: 'c2_level', t: 'Уровень в баке −15–20 л за смену', L: { H1: .6, H2: .7, H3: .5, H4: .4, H0: .03 }, rules: ['R-04'], liters: true, src: 'прил. 06, С2: замер по метке' },
+        { id: 'c2_rub', t: 'Подтёк РВД, перетирание о трубопровод, крепёж ослаблен', L: { H1: .95, H2: .4, H3: .2, H4: .2, H0: .05 }, rules: ['R-S'], why: 'разрыв РВД — масло на горячие поверхности, потеря гидравлики', src: 'прил. 06, С2: результаты осмотра' },
+        { id: 'c2_ctrl', t: 'Управление гидравликой без изменений', L: { H1: .9, H2: .9, H3: .5, H4: .7, H0: .9 }, src: 'прил. 06, С2: симптомы' }
+      ],
+      checks: [
+        { t: 'Баланс: долив против видимой течи (очистить, 1 рейс)', min: 3, q: { H1: .85, H2: .15, H3: .1, H4: .4, H0: .5 }, src: 'прил. 06: −15–20 л — много для одного подтёка' },
+        { t: 'Соседние РВД и соединения по той же трассе', min: 5, q: { H1: .3, H2: .9, H3: .1, H4: .3, H0: .05 }, src: 'руководство изготовителя: трассировка и крепление РВД' }
+      ],
+      mandatory: [{ t: 'Замена РВД (не подтяжка) с хомутом и защитой от трения; кампания по 4 CAT 785D в той же точке трассы', src: 'прил. 04: 4 CAT 785D в парке' }],
+      prepare: ['РВД на замену, хомут, защита от трения', 'Ветошь для баланса «долив — течь»', 'Заявка на осмотр той же точки на всех CAT 785D'] },
+    C3: { title: 'С3 БелАЗ 7558N', system: 'Охлаждение ДВС', node: 'engine',
+      names: { H1: 'Наружная течь: потёртый патрубок / хомут', H2: 'Термостат', H3: 'Помпа (уплотнение, привод)',
+               H4: 'Радиатор: засорение сот / течь', H5: 'Внутренняя утечка (прокладка ГБЦ)', H6: 'Вентилятор / привод / ремень', H0: 'Дефекта нет' },
+      priors: { H1: .28, H2: .12, H3: .12, H4: .14, H5: .08, H6: .10, H0: .16 },
+      signs: [
+        { id: 'c3_lamp', t: 'Сигнализатор t ОЖ на подъёмах, повторы', L: { H1: .7, H2: .8, H3: .8, H4: .8, H5: .7, H6: .8, H0: .2 }, rules: ['R-07'], src: 'прил. 06, С3: сообщение оператора' },
+        { id: 'c3_level', t: 'Уровень ОЖ ниже min на холодную', L: { H1: .95, H2: .1, H3: .4, H4: .5, H5: .8, H6: .1, H0: .05 }, src: 'прил. 06, С3: замер по метке бачка' },
+        { id: 'c3_smell', t: 'Запах антифриза после остановки', L: { H1: .9, H2: .2, H3: .5, H4: .5, H5: .3, H6: .2, H0: .1 }, src: 'прил. 06, С3: симптомы' },
+        { id: 'c3_hose', t: 'Следы ОЖ и потёртость патрубка', L: { H1: .95, H2: .1, H3: .2, H4: .2, H5: .1, H6: .1, H0: .05 }, src: 'прил. 06, С3: результаты осмотра' },
+        { id: 'c3_hot', t: 'Мокрые следы на выпускном коллекторе', L: { H1: .6, H2: .1, H3: .2, H4: .2, H5: .3, H6: .1, H0: .1 }, rules: ['R-S'], why: 'жидкость на горячей поверхности — до установления жидкости', src: 'прил. 06, С3: результаты осмотра' },
+        { id: 'c3_refill', t: '2 долива ОЖ за 2 недели', L: { H1: .9, H2: .2, H3: .6, H4: .6, H5: .8, H6: .2, H0: .1 }, rules: ['R-04'], refill: true, src: 'прил. 06, С3: последовательность наблюдений' }
+      ],
+      checks: [
+        { t: 'Идентифицировать жидкость на выпускном коллекторе', min: 1, q: { H1: .9, H2: .05, H3: .3, H4: .3, H5: .4, H6: .05, H0: .05 }, src: 'правило R-S: до выяснения — класс S' },
+        { t: 'Щуп: эмульсия в моторном масле', min: 1, q: { H1: .02, H2: .02, H3: .05, H4: .02, H5: .8, H6: .02, H0: .02 }, src: 'прил. 06: типовые неисправности охлаждения' },
+        { t: 'Соты радиатора и ремень вентилятора (оп. 6)', min: 1, q: { H1: .1, H2: .1, H3: .2, H4: .8, H5: .1, H6: .8, H0: .05 }, src: 'СОП ЕТО БелАЗ-7558N, оп. 6' },
+        { t: 'Опрессовка системы охлаждения', min: 10, q: { H1: .95, H2: .05, H3: .6, H4: .6, H5: .5, H6: .05, H0: .02 }, src: 'прил. 06: давление не фиксировалось' }
+      ],
+      mandatory: [{ t: 'Термостат и помпа: подтверждающая проверка (не проверялись, сопутствующий дефект не исключён)', src: 'прил. 06, С3: отсутствующие сведения' }],
+      prepare: ['Патрубок и хомут на замену', 'ОЖ на долив, рефрактометр', 'Тестер опрессовки', 'Контроль после ремонта: 3 подъёма без сигнализатора, долив 0 л'] },
+    C4: { title: 'С4 Liebherr R-980', system: 'Гидравлика экскаватора', node: 'ropes', falseH: 'H6',
+      names: { H1: 'Засорение фильтров, кавитация', H2: 'Износ главных аксиально-поршневых насосов', H3: 'Рассогласование регулирования насосов (настройки)',
+               H4: 'Подсос воздуха', H5: 'Износ распределителя / клапанов', H6: 'Ложный сезонный сигнал: вязкость, замер не при рабочей t, субъективная база', H0: 'Дефекта нет' },
+      priors: { H1: .20, H2: .20, H3: .14, H4: .10, H5: .12, H6: .14, H0: .10 },
+      signs: [
+        { id: 'c4_slow', t: 'Медленные движения, нарастают месяц', L: { H1: .7, H2: .9, H3: .6, H4: .6, H5: .7, H6: .7, H0: .2 }, src: 'прил. 06, С4: последовательность наблюдений' },
+        { id: 'c4_jerk', t: 'Рывки при совмещении операций (неделя)', L: { H1: .8, H2: .5, H3: .8, H4: .6, H5: .5, H6: .3, H0: .1 }, src: 'прил. 06, С4: симптомы' },
+        { id: 'c4_noise', t: 'Шум насоса без изменений', L: { H1: .6, H2: .5, H3: .8, H4: .4, H5: .8, H6: .9, H0: .9 }, src: 'прил. 06, С4: симптомы' },
+        { id: 'c4_leak', t: 'Наружных утечек нет', L: { H1: .9, H2: .9, H3: .9, H4: .7, H5: .9, H6: .9, H0: .9 }, src: 'прил. 06, С4: результаты осмотра' },
+        { id: 'c4_cycle', t: 'Подъём стрелы +20–25 % к субъективной базе', L: { H1: .7, H2: .8, H3: .6, H4: .6, H5: .7, H6: .6, H0: .3 }, src: 'прил. 06, С4: замер механиком' },
+        { id: 'c4_cabin', t: 'Вчера заменён фильтр кабины (не гидравлика)', L: {}, rules: ['R-10'], src: 'прил. 06, С4: последовательность наблюдений' }
+      ],
+      checks: [
+        { t: 'Повтор замера цикла стрелы при рабочей t масла и стандартном грузе', min: 5, q: { H1: .85, H2: .9, H3: .8, H4: .8, H5: .85, H6: .08, H0: .1 }, src: 'отделяет ложный сезонный сигнал' },
+        { t: 'Индикаторы и ΔP фильтров, стружка на элементе', min: 10, q: { H1: .9, H2: .45, H3: .1, H4: .25, H5: .2, H6: .1, H0: .05 }, src: 'прил. 06: фильтры не оценивались' },
+        { t: 'Пена в баке, проба масла → лаборатория', min: 8, q: { H1: .45, H2: .3, H3: .1, H4: .9, H5: .15, H6: .1, H0: .05 }, src: 'прил. 06: анализ масла не выполнялся' },
+        { t: 'Давления по секциям насосов на тест-точках', min: 40, q: { H1: .3, H2: .85, H3: .85, H4: .3, H5: .8, H6: .05, H0: .05 }, src: 'прил. 06: давления не замерялись' }
+      ],
+      mandatory: [{ t: 'Окно — пересменка или взрывные работы, ≤ 48 ч; заказ насоса или ремкомплекта в окне P-F', src: 'концепция СЛЕД, § 4.1 [Д]' }],
+      prepare: ['Секундомер, стандартный груз', 'Манометры тест-точек', 'Тара для пробы масла → лаборатория', 'Фильтроэлементы гидравлики'] }
+  },
+  /* узлы с прогнозом риска на 500 мч: L = logit(p₀·K_арк) + ρ·Σ ln LR */
+  riskNodes: {
+    pump: { system: 'Гидронасос: риск на 500 мч', node: 'hoist', name: 'Гидронасос / гидросистема', K: { winter: 1.20, summer: 1.13 },
+      signs: [
+        { id: 'p_sapun', t: 'Загрязнён сапун гидробака (путь загрязнения)', lr: 1.6, src: 'прил. 06, хронология: 12.02' },
+        { id: 'p_heat', t: 'Перегрев гидромасла по прибору', lr: 2.5, src: 'прил. 06, хронология: 05.03' },
+        { id: 'p_serv', t: 'Фильтры + долив, причина не подтверждена', lr: 0.8, src: 'прил. 06, хронология: 06.03' },
+        { id: 'p_repeat', t: 'Повтор нагрева после закрытия М5', lr: 3.0, repeat: true, src: 'прил. 06, хронология: 18.04' },
+        { id: 'p_body', t: 'Корпус насоса 70–75 °C (пирометр)', lr: 1.8, src: 'прил. 06, хронология: 18.04' },
+        { id: 'p_flush', t: 'Промывка радиатора, контрольный замер не записан', lr: 1.0, src: 'прил. 06, хронология: 22.04' },
+        { id: 'p_filter', t: 'Фильтр засорился раньше 50 % интервала', lr: 2.0, rules: ['R-09'], src: 'прил. 06, хронология: 30.05' },
+        { id: 'p_hum', t: 'Гул насоса под нагрузкой', lr: 4.0, src: 'прил. 06, хронология: 20.07' },
+        { id: 'p_to', t: 'Плановое ТО: только внешний осмотр', lr: 1.0, src: 'прил. 06, хронология: 02.08' },
+        { id: 'p_noise', t: 'Шум постоянный, t повышенная', lr: 3.0, src: 'прил. 06, хронология: 14.09' },
+        { id: 'p_serv2', t: 'Замена фильтра, долив', lr: 0.8, src: 'прил. 06, хронология: 25.10' },
+        { id: 'p_refill', t: '2 долива гидромасла за 14 сут', lr: 2.0, rules: ['R-04'], refill: true, demo: true, src: 'демо-признак [Д]' }
+      ],
+      actions: { P2: ['Дренаж корпуса насоса: замер утечек', 'Давления на тест-точках под нагрузкой', 'Проба масла → лаборатория (ISO 4406)'],
+                 P1: ['ΔT радиатора и ΔP фильтра', 'Записывать t гидромасла каждую смену'], P0: ['Базовая проба масла на ближайшем ТО'],
+                 'R-09': 'Вскрыть фильтроэлемент; предзаказ насоса по точке заказа «Штрека» (поставка на Север — месяцы)' },
+      focus: [{ t: 'Пирометр: t корпуса насоса и бака, записать', s: 40 }, { t: 'Индикатор фильтра, уровень, литры долива', s: 30 }, { t: 'На слух: гул насоса под нагрузкой', s: 30 }],
+      prepare: ['Манометры тест-точек', 'Мерная ёмкость для дренажа корпуса', 'Тара для пробы масла → лаборатория', 'Запрос склада: наличие гидронасоса'] },
+    fuel: { system: 'ДВС и топливо: риск на 500 мч', node: 'engine', name: 'ДВС и топливная система', K: { winter: 1.28, summer: 1.167 },
+      signs: [
+        { id: 'f_110', t: 'Расход топлива > 110 % медианы машины', lr: 1.5, rules: ['R-06'], demo: true, src: 'литры заправки и мч (2 раза в сутки), демо [Д]' },
+        { id: 'f_air', t: 'Индикатор воздушного фильтра в красной зоне', lr: 1.3, demo: true, src: 'прил. 06: система впуска, демо [Д]' }
+      ],
+      actions: { P2: ['Диагностика ДВС: форсунки, впуск'], P1: ['Сверить л/мч по двум последним заправкам', 'Индикатор воздушного фильтра', 'Цвет выхлопа под нагрузкой'], P0: ['Вопрос водителю в следующем ЕТО'] },
+      focus: [{ t: 'Индикатор воздушного фильтра', s: 20 }, { t: 'Цвет выхлопа при выезде под нагрузкой', s: 30 }],
+      prepare: ['Данные заправок за 2 недели', 'Воздушный фильтр на замену'] }
+  },
+  /* хронология Unit Rig МТ3300АС (прил. 06): след наблюдений, LR — экспертные [Д] */
+  chronology: [
+    { date: '12.02', mh: 5150, signs: ['p_sapun'], rule: null, text: 'загрязнён сапун гидробака (путь загрязнения)', rec: 'Базовая проба масла на ТО' },
+    { date: '05.03', mh: 5330, signs: ['p_heat'], rule: null, text: 'перегрев гидромасла по прибору', rec: 'ΔT радиатора, ΔP фильтра, записывать t' },
+    { date: '06.03', mh: 5335, signs: ['p_serv'], rule: 'причина не подтверждена', text: 'фильтры + долив, М5 закрыто без подтверждённой причины', rec: 'Держать П1: причина не подтверждена' },
+    { date: '18.04', mh: 5455, signs: ['p_repeat', 'p_body'], rule: 'R-03', text: 'повтор нагрева через 120 мч после закрытия М5; корпус насоса 70–75 °C', rec: 'Дренаж корпуса, давления, лаборатория ISO 4406' },
+    { date: '22.04', mh: 5545, signs: ['p_flush'], rule: 'пробел в данных', text: 'промывка радиатора, контрольный замер не записан', rec: 'Пробел: контрольный замер не записан' },
+    { date: '30.05', mh: 5720, signs: ['p_filter'], rule: 'R-09', text: 'фильтр засорился через 385 мч после замены; визуальная проба', rec: 'Вскрыть элемент, предзаказ насоса' },
+    { date: '20.07', mh: 5930, signs: ['p_hum'], rule: null, text: 'гул насоса под нагрузкой; подтяжка креплений', rec: 'Ревизия или замена насоса в окно ТО 02.08' },
+    { date: '02.08', mh: 6010, signs: ['p_to'], rule: 'окно ТО', text: 'плановое ТО: только внешний осмотр', rec: 'Окно ТО: ревизия насоса (по факту — внешний осмотр)' },
+    { date: '14.09', mh: 6160, signs: ['p_noise'], rule: null, text: 'шум постоянный, t повышенная; М5 открыто', rec: 'Второй М5: отказ, который можно было предупредить' },
+    { date: '25.10', mh: 6290, signs: ['p_serv2'], rule: 'риск не сброшен', text: 'замена фильтра, долив; М5 закрыто', rec: 'Риск не сброшен: лечили симптом' }
+  ],
+  /* ЕТО БелАЗ-7558N, прил. 05: 16 операций механика СТК, норматив, с */
+  eto: { model: 'БелАЗ-7558N', ops: [
+    { n: '1', s: 32, t: 'Постановка АС на место осмотра, красный сигнал светофора', g: [], start: true },
+    { n: '2', s: 80, t: 'Опрос водителя: состояние машины и неисправности (адресно — по открытым гипотезам)', g: ['*'] },
+    { n: '3', s: 60, t: 'Переднее правое колесо: шина, бортовые кольца, крепления; ШСЛ, подвеска; поворотный кулак, тормозные шланги', g: ['tires', 'brakes', 'suspension'], safe: true },
+    { n: '4', s: 47, t: 'Центральный шарнир, передняя балка, гидронасос и РВД, чехлы охлаждения ТАД, силовой шкаф', g: ['hoist', 'transmission', 'frame'] },
+    { n: '5', s: 60, t: 'Переднее левое колесо: шина, бортовые кольца, крепления; ШСЛ, подвеска; поворотный кулак, тормозные шланги', g: ['tires', 'brakes', 'suspension'], safe: true },
+    { n: '6', s: 30, t: 'ДВС: шланги топлива, патрубки охлаждения, посторонние шумы; ремни; уровень масла', g: ['engine'] },
+    { n: '7', s: 300, t: 'Рама (трещины), кузов, топливный бак', g: ['frame', 'body'] },
+    { n: '8', s: 15, t: 'Левые задние колёса; цилиндр подъёма, ШСЛ, крышки бортовых слева', g: ['tires', 'hoist'], safe: true },
+    { n: '8.1', s: 40, t: 'Задние левые тормоза: суппорты, шланги, колодки, диски; левый ТАД', g: ['brakes', 'axle'], safe: true },
+    { n: '9', s: 38, t: 'Задняя подвеска, стабилизатор, картер заднего моста; обдув и крепление ТАД', g: ['suspension', 'axle', 'transmission'] },
+    { n: '10', s: 15, t: 'Правые задние колёса; цилиндр подъёма, ШСЛ, крышки бортовых справа', g: ['tires', 'hoist'], safe: true },
+    { n: '10.1', s: 40, t: 'Задние правые тормоза: суппорты, шланги, колодки, диски; правый ТАД', g: ['brakes', 'axle'], safe: true },
+    { n: '11', s: 240, t: 'Тормозные суппорты, запорные элементы основного и стояночного тормоза', g: ['brakes'], safe: true },
+    { n: '12', s: 42, t: 'Звуковой сигнал, фары, габариты, поворотники, сигнал и свет заднего хода, стоп-сигналы', g: ['cab'], safe: true },
+    { n: '13', s: 32, t: 'Зеркала и система кругового видеообзора', g: ['cab'], safe: true },
+    { n: '14', s: 60, t: 'Запись неисправностей (в СЛЕД — в один шаг, без переноса в таблицу)', g: [], last: true }
+  ] },
+  /* учебная смена: ситуации прил. 06 + Unit Rig на 18.04.2025; номера бортов присвоены условно (прил. 08) */
+  machines: [
+    { id: '958', plate: '958', model: 'БелАЗ 7558N', klass: '90', type: 'truck', mh: 4700, when: 'август 2025', month: 8, sit: 'С3', mode: 'diag', set: 'C3',
+      systems: ['C3', 'C2', 'C1', 'pump'], nums: { refills: 2 },
+      trail: [{ w: '≈ 2 нед назад', t: 'первое срабатывание сигнализатора t ОЖ' }, { w: 'далее', t: 'повторы на каждом длительном подъёме' }, { w: '2 раза', t: 'долив ОЖ (не журналировался)' }, { w: 'сегодня', t: 'следы ОЖ на патрубке, мокрые следы на коллекторе', hot: true }],
+      debt: ['Термостат и помпа не проверялись', 'История доливов ОЖ не журналировалась', 'Фактическая t ОЖ и давление не фиксировались'] },
+    { id: '203', plate: '203', model: 'CAT 785D', klass: '136', type: 'truck', mh: 6100, when: 'июнь 2025', month: 6, sit: 'С2', mode: 'diag', set: 'C2',
+      systems: ['C2', 'C3', 'pump'], nums: {},
+      trail: [{ w: '≈ неделю назад', t: 'замечание об уровне масла, сочли «нормальным»' }, { w: 'сегодня', t: 'капли под машиной, −15–20 л за смену, подтёк РВД', hot: true }],
+      debt: ['Давление под нагрузкой не фиксировалось', 'История замены РВД не приводится', 'Анализ масла не выполнялся'] },
+    { id: '181', plate: '181', model: 'БелАЗ 7513N', klass: '136', type: 'truck', mh: 5900, when: 'март 2025', month: 3, sit: 'С1', mode: 'diag', set: 'C1',
+      systems: ['C1', 'C3', 'C2', 'pump'], nums: {},
+      trail: [{ w: '≈ 2 нед', t: '«не тянет» эпизодически, со слов оператора' }, { w: 'вчера', t: 'симптомы постоянные', hot: true }, { w: 'после смены', t: 'ТЭД 78–85 °C по пирометру, эталона нет' }],
+      debt: ['Коды ошибок шкафа не считывались', 'Токи и напряжения не фиксировались', 'Нет эталона t ТЭД (другая сторона, та же модель)'] },
+    { id: 'r980', plate: 'R-980', model: 'Liebherr R-980', klass: 'ld', type: 'loader', mh: 6800, when: 'октябрь 2025', month: 10, sit: 'С4', mode: 'diag', set: 'C4',
+      systems: ['C4'], nums: {}, noEto: true,
+      trail: [{ w: '≈ 1 мес', t: 'замедление рабочих движений' }, { w: '≈ 1 нед', t: 'рывки при совмещении операций', hot: true }, { w: 'вчера', t: 'заменён воздушный фильтр кабины (не гидравлика)' }],
+      debt: ['Фильтры гидравлики не оценивались', 'Давления по секциям не замерялись', 'Нет объективной базы времени цикла'] },
+    { id: '1338', plate: '1338', model: 'Unit Rig МТ3300АС', klass: '136', type: 'truck', mh: 5455, when: '18.04.2025', month: 4, date: '18.04', sit: 'хронология', mode: 'risk', node: 'pump',
+      systems: ['pump', 'C2', 'C3', 'C1'], history: 3, lastRepairMh: 5335, nums: {},
+      debt: ['М5 от 06.03 закрыто без подтверждённой причины', 'Давления в гидросистеме не замерялись', 'Лабораторный анализ масла не выполнялся'] },
+    { id: '971', plate: '971', model: 'БелАЗ 7558N', klass: '90', type: 'truck', mh: 3820, when: '18.04.2025', month: 4, date: '18.04', sit: 'демо', demo: true, mode: 'risk', node: 'pump',
+      systems: ['pump', 'C2', 'C3', 'C1'], defaultSigns: ['p_refill'], nums: { refills: 2 },
+      trail: [{ w: '14 сут', t: '2 долива гидромасла', hot: true }], debt: ['Место подтёка не найдено'] },
+    { id: '177', plate: '177', model: 'БелАЗ 7513N', klass: '136', type: 'truck', mh: 8150, when: '18.04.2025', month: 4, date: '18.04', sit: 'демо', demo: true, mode: 'risk', node: 'fuel',
+      systems: ['fuel', 'C3', 'C2', 'C1'], defaultSigns: ['f_110'], nums: {},
+      trail: [{ w: '2 нед', t: 'расход топлива > 110 % медианы машины', hot: true }], debt: [] },
+    { id: '201', plate: '201', model: 'CAT 785D', klass: '136', type: 'truck', mh: 7430, when: '18.04.2025', month: 4, date: '18.04', sit: 'демо', demo: true, mode: 'risk', node: 'pump',
+      systems: ['pump', 'C2', 'C3'], defaultSigns: [], nums: {}, trail: [], debt: [] }
+  ],
+  alias: { c1: '181', c2: '203', c3: '958', c4: 'r980', ur: '1338' }
+};
+
+/* эталон Python: содержимое calc/agent_results.json (agent_ref.py) */
+const EXPECTED = {"situations":[{"title":"С1 БелАЗ 7513N","post":[["Перегрев и ограничение мощности: засорение фильтров/воздуховодов обдува ТЭД и шкафа",0.4032],["Силовой преобразователь (инвертор, IGBT), срабатывание защит шкафа",0.2623],["Тяговый генератор / возбуждение",0.1431],["Тяговый электродвигатель (износ, изоляция)",0.1001],["ДВС, топливная и впускная системы",0.0443],["Подтормаживание (СТС, колёсные редукторы)",0.0395],["Дефекта нет (субъективная оценка)",0.0076]],"p_def":0.9924,"el":105.0,"lvl":"S (безопасность)","alert":"R-07 на 2-й жалобе за 7 сут ≈ на 10–12 сут раньше"},{"title":"С2 CAT 785D","post":[["Наружная течь РВД в зоне перетирания (ослабленный крепёж)",0.7504],["Вторая скрытая течь (соседние РВД, соединения)",0.1712],["Уплотнения гидромоторов / распределителя",0.0584],["Внутренние утечки (цилиндры, насос)",0.0186],["«Нормальное» падение уровня",0.0014]],"p_def":0.9986,"el":120.3,"lvl":"S (безопасность)","alert":"R-04 (долив/падение > P90 парка 2 смены) ≈ на 6–7 сут раньше"},{"title":"С3 БелАЗ 7558N","post":[["Наружная течь: потёртый патрубок / хомут",0.9117],["Радиатор: засорение сот / течь",0.0376],["Помпа (уплотнение, привод)",0.0282],["Внутренняя утечка (прокладка ГБЦ)",0.0194],["Термостат",0.0016],["Вентилятор / привод / ремень",0.0013],["Дефекта нет",0.0002]],"p_def":0.9998,"el":132.4,"lvl":"S (безопасность)","alert":"R-04 на 2-м доливе и R-07 на 2-м срабатывании ≈ на 10–12 сут раньше"},{"title":"С4 Liebherr R-980","post":[["Засорение фильтров, кавитация",0.2617],["Износ главных аксиально-поршневых насосов",0.2229],["Рассогласование регулирования насосов (настройки)",0.181],["Износ распределителя / клапанов",0.1408],["Ложный сезонный сигнал: вязкость, замер не при рабочей t, субъективная база",0.1183],["Подсос воздуха",0.0617],["Дефекта нет",0.0136]],"p_def":0.9864,"el":1444.1,"lvl":"П2","alert":"еженедельный объективный тест цикла стрелы, порог +10 % ≈ на 2 нед раньше [Д]"}],"queue":[["С3 БелАЗ 7558N","S (безопасность)",132.4],["С2 CAT 785D","S (безопасность)",120.3],["С1 БелАЗ 7513N","S (безопасность)",105.0],["С4 Liebherr R-980","П2",1444.1]],"s4_p_def_real":0.8681,"s4_el_real":1270.9,"chronology":[{"date":"12.02","mh":5150,"text":"загрязнён сапун гидробака (путь загрязнения)","p":0.0747,"lvl":0,"rule":null},{"date":"05.03","mh":5330,"text":"перегрев гидромасла по прибору","p":0.1678,"lvl":1,"rule":null},{"date":"06.03","mh":5335,"text":"фильтры + долив, М5 закрыто без подтверждённой причины","p":0.1389,"lvl":1,"rule":"причина не подтверждена"},{"date":"18.04","mh":5455,"text":"повтор нагрева через 120 мч после закрытия М5; корпус насоса 70–75 °C","p":0.4035,"lvl":2,"rule":"R-03"},{"date":"22.04","mh":5545,"text":"промывка радиатора, контрольный замер не записан","p":0.4035,"lvl":2,"rule":"пробел в данных"},{"date":"30.05","mh":5720,"text":"фильтр засорился через 385 мч после замены; визуальная проба","p":0.575,"lvl":2,"rule":"R-09"},{"date":"20.07","mh":5930,"text":"гул насоса под нагрузкой; подтяжка креплений","p":0.8356,"lvl":2,"rule":null},{"date":"02.08","mh":6010,"text":"плановое ТО: только внешний осмотр","p":0.8356,"lvl":2,"rule":"окно ТО"},{"date":"14.09","mh":6160,"text":"шум постоянный, t повышенная; М5 открыто","p":0.942,"lvl":2,"rule":null},{"date":"25.10","mh":6290,"text":"замена фильтра, долив; М5 закрыто","p":0.9285,"lvl":2,"rule":"риск не сброшен"}],"chronology_half_lr":[{"date":"12.02","p":0.06,"lvl":0},{"date":"05.03","p":0.0916,"lvl":0},{"date":"06.03","p":0.0827,"lvl":0},{"date":"18.04","p":0.1559,"lvl":2},{"date":"22.04","p":0.1559,"lvl":2},{"date":"30.05","p":0.2071,"lvl":2},{"date":"20.07","p":0.3291,"lvl":2},{"date":"02.08","p":0.3291,"lvl":2},{"date":"14.09","p":0.475,"lvl":2},{"date":"25.10","p":0.4473,"lvl":2}],"chronology_no_shtrek":[{"date":"12.02","p":0.0625,"lvl":0},{"date":"05.03","p":0.1429,"lvl":1},{"date":"06.03","p":0.1176,"lvl":1},{"date":"18.04","p":0.3586,"lvl":2},{"date":"22.04","p":0.3586,"lvl":2},{"date":"30.05","p":0.5279,"lvl":2},{"date":"20.07","p":0.8173,"lvl":2},{"date":"02.08","p":0.8173,"lvl":2},{"date":"14.09","p":0.9306,"lvl":2},{"date":"25.10","p":0.9148,"lvl":2}],"params":{"TAU":0.6,"RHO_CORR":0.85,"TH_P1":0.1,"TH_P2":0.35,"S_REPL":0.35,"P0":0.04,"K_SHTREK":{"winter":1.2,"summer":1.13}}};
+
+/* =====================================================================
+   ДВИЖОК — 1-в-1 с agent_ref.py
+   ===================================================================== */
+const P = KB.params;
+const logit = p => Math.log(p / (1 - p));
+const sigm = x => 1 / (1 + Math.exp(-x));
+const seasonOfMonth = m => (m === 6 || m === 7 || m === 8) ? 'summer' : 'winter';
+const seasonOfDate = d => seasonOfMonth(Number(d.split('.')[1]));
+const SEASON = { winter: 'зима', summer: 'лето' };
+
+/* наивный Байес с температурой τ в логарифмах, нормировка через max (как в agent_ref.diagnose) */
+function diagnose(priors, signs, tau = P.TAU) {
+  const hs = Object.keys(priors);
+  const lp = {};
+  for (const h of hs) lp[h] = Math.log(priors[h]);
+  for (const s of signs) for (const h of hs) lp[h] += tau * Math.log(s.L[h] ?? 0.5);
+  const m = Math.max(...hs.map(h => lp[h]));
+  let z = 0; for (const h of hs) z += Math.exp(lp[h] - m);
+  return hs.map(h => ({ h, p: Math.exp(lp[h] - m) / z, lp: lp[h] })).sort((a, b) => b.lp - a.lp);
+}
+/* ожидаемый ущерб, тыс. у.е.: EL = P·(T_ав − s·T_ав)·C·k_v */
+const el = (p, tav, cost, kv) => p * (tav - P.S_REPL * tav) * cost * kv;
+const levelByP = p => p >= P.TH_P2 ? 'P2' : (p >= P.TH_P1 ? 'P1' : 'P0');
+const RANK = { S: 3, P2: 2, P1: 1, P0: 0 };
+const BY_RANK = ['P0', 'P1', 'P2', 'S'];
+
+/* прогон следа узла (agent_ref.replay): сезонный сдвиг априора, ρ для нескольких LR в одном событии, правила поднимают уровень */
+function riskRun(events, { scale = 1, useShtrek = true, K = P.K_SHTREK } = {}) {
+  let L = null, prevK = null, forced = 0;
+  const out = [];
+  for (const ev of events) {
+    const k = useShtrek ? K[seasonOfDate(ev.date)] : 1.0;
+    const base = logit(P.P0 * k);
+    if (L === null) L = base; else L += base - logit(P.P0 * prevK);
+    prevK = k;
+    let inc = 0; for (const x of ev.lrs) inc += Math.log(x);
+    if (ev.lrs.length > 1) inc *= P.RHO_CORR;
+    L += scale * inc;
+    const p = sigm(L);
+    for (const r of (ev.rules || [])) { const mn = KB.rules[r]?.min; if (mn && mn !== 'S') forced = Math.max(forced, RANK[mn]); }
+    const lvlP = p >= P.TH_P2 ? 2 : (p >= P.TH_P1 ? 1 : 0);
+    out.push(Object.assign({}, ev, { p, L, k, inc: scale * inc, lvl: Math.max(lvlP, forced) }));
+  }
+  return out;
+}
+const SIGN = {}; for (const n of Object.values(KB.riskNodes)) for (const s of n.signs) SIGN[s.id] = s;
+const chronoEvents = () => KB.chronology.map(e => ({ date: e.date, mh: e.mh, text: e.text, rule: e.rule, rec: e.rec, signs: e.signs,
+  lrs: e.signs.map(id => SIGN[id].lr), rules: (e.rule === 'R-03' || e.rule === 'R-09') ? [e.rule] : [] }));
+const replay = (scale = 1, useShtrek = true) => riskRun(chronoEvents(), { scale, useShtrek });
+
+/* прирост информации на минуту для следующей проверки (результат «да/нет») */
+const H2 = ps => ps.reduce((a, p) => p > 0 ? a - p * Math.log2(p) : a, 0);
+function infoGain(post, q) {
+  const pp = post.reduce((a, x) => a + x.p * (q[x.h] ?? 0.5), 0);
+  const pos = post.map(x => x.p * (q[x.h] ?? 0.5) / pp), neg = post.map(x => x.p * (1 - (q[x.h] ?? 0.5)) / (1 - pp));
+  return H2(post.map(x => x.p)) - pp * H2(pos) - (1 - pp) * H2(neg);
+}
+
+/* =====================================================================
+   ХРАНИЛИЩЕ: только localStorage устройства (с запасным вариантом в памяти)
+   ===================================================================== */
+const MEM = {};
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('sled.' + k); if (v !== null) return JSON.parse(v); } catch (e) {} return k in MEM ? MEM[k] : d; },
+  set(k, v) { MEM[k] = v; try { localStorage.setItem('sled.' + k, JSON.stringify(v)); return true; } catch (e) { return false; } }
+};
+
+/* =====================================================================
+   ОЦЕНКА МАШИНЫ
+   ===================================================================== */
+const M = id => KB.machines.find(m => m.id === (KB.alias[id] || id));
+const sysDef = key => KB.sets[key] ? Object.assign({ kind: 'diag', key }, KB.sets[key]) : Object.assign({ kind: 'risk', key }, KB.riskNodes[key]);
+function defaultObs(m) {
+  const key = m.mode === 'diag' ? m.set : m.node;
+  let signs;
+  if (m.mode === 'diag') signs = KB.sets[key].signs.map(s => s.id);
+  else if (m.id === '1338') signs = KB.chronology[3].signs.slice();
+  else signs = (m.defaultSigns || []).slice();
+  return { sys: key, signs, nums: Object.assign({ mh: m.mh }, m.nums || {}), src: 'учебный набор' };
+}
+const currentObs = m => store.get('obs.' + m.id, null) || defaultObs(m);
+
+function evaluate(m, obs = currentObs(m)) {
+  const sd = sysDef(obs.sys);
+  const fired = [];   // {code, why}
+  const addRule = (code, why) => { if (!fired.some(f => f.code === code)) fired.push({ code, why }); };
+  const n = obs.nums || {};
+  const r = { m, obs, sd, kind: sd.kind, fired };
+  if (sd.kind === 'diag') {
+    const chosen = sd.signs.filter(s => obs.signs.includes(s.id) || (s.temp && n.temp != null && n.temp !== '') || (s.refill && Number(n.refills) >= P.R04_REFILLS));
+    r.signs = chosen;
+    r.post = diagnose(sd.priors, chosen);
+    const pH0 = r.post.find(x => x.h === 'H0').p;
+    r.pDef = 1 - pH0;
+    r.pReal = sd.falseH ? r.pDef - r.post.find(x => x.h === sd.falseH).p : r.pDef;
+    for (const s of chosen) for (const c of (s.rules || [])) addRule(c, s.why || s.t);
+    if (Number(n.refills) >= P.R04_REFILLS) addRule('R-04', `${n.refills} долива за 14 сут`);
+    if (n.temp != null && n.temp !== '' && sd.signs.some(s => s.temp)) addRule('R-11', `${n.temp} °C без эталона`);
+    const tav = KB.tav[m.model], cost = KB.cost[m.klass], kv = KB.kv[m.type];
+    r.elQueue = el(r.pDef, tav, cost, kv);
+    r.el = el(r.pReal, tav, cost, kv);
+    r.top = { name: sd.names[r.post[0].h], p: r.post[0].p };
+    r.nodeP = r.pReal;
+    let lvl = levelByP(r.pDef);
+    for (const f of fired) { const mn = KB.rules[f.code].min; if (mn && RANK[mn] > RANK[lvl]) lvl = mn; }
+    r.level = lvl;
+    // следующая проверка: максимум прироста информации на минуту
+    r.checks = sd.checks.map(c => { const g = infoGain(r.post, c.q); return Object.assign({}, c, { ig: g, rate: g / c.min }); }).sort((a, b) => b.rate - a.rate);
+    r.mandatory = sd.mandatory || [];
+    r.prepare = sd.prepare;
+  } else {
+    const hist = m.history ? chronoEvents().slice(0, m.history) : [];
+    const date = m.date || `15.${String(m.month).padStart(2, '0')}`;
+    const lrs = obs.signs.map(id => SIGN[id].lr);
+    const rules = [];
+    for (const id of obs.signs) for (const c of (SIGN[id].rules || [])) { rules.push(c); addRule(c, SIGN[id].t); }
+    const mh = Number(n.mh);
+    if (obs.signs.some(id => SIGN[id].repeat) && m.lastRepairMh && mh && mh - m.lastRepairMh <= P.R03_MH && mh >= m.lastRepairMh) {
+      rules.push('R-03'); addRule('R-03', `повтор через ${fmtInt(mh - m.lastRepairMh)} мч после закрытия М5 (${fmtInt(m.lastRepairMh)} мч) ≤ 500 мч`);
+    }
+    if (Number(n.refills) >= P.R04_REFILLS && !rules.includes('R-04')) { rules.push('R-04'); addRule('R-04', `${n.refills} долива за 14 сут`); }
+    const shift = { date, mh: mh || m.mh, signs: obs.signs, lrs, rules, text: obs.signs.map(id => lc(SIGN[id].t)).join('; ') || 'замечаний нет' };
+    const rows = riskRun(hist.concat([shift]), { K: sd.K });
+    r.rows = rows;
+    const last = rows[rows.length - 1];
+    r.p = last.p; r.pDef = last.p; r.pReal = last.p; r.nodeP = last.p;
+    r.level = BY_RANK[last.lvl];
+    const tav = KB.tav[m.model] || 19.3, cost = KB.cost[m.klass], kv = KB.kv[m.type];
+    r.el = r.elQueue = el(r.p, tav, cost, kv);
+    r.top = { name: obs.signs.length ? `${sd.name}: отказ в горизонте 500 мч` : 'Замечаний нет: фоновый риск узла', p: r.p };
+    r.checks = [];
+    const acts = (sd.actions[r.level === 'S' ? 'P2' : r.level] || []).map(t => ({ t }));
+    if (fired.some(f => f.code === 'R-09') && sd.actions['R-09']) acts.unshift({ t: sd.actions['R-09'] });
+    r.actions = acts;
+    r.mandatory = [];
+    r.prepare = sd.prepare;
+    r.prior = P.P0 * (sd.K[seasonOfDate(date)]);
+  }
+  const ORD = ['R-S', 'R-03', 'R-09', 'R-04', 'R-07', 'R-05', 'R-06', 'R-10', 'R-11'];
+  fired.sort((a, b) => ORD.indexOf(a.code) - ORD.indexOf(b.code));
+  r.lvl = KB.levels[r.level];
+  return r;
+}
+function nodeTable(m, r, season) {
+  const list = KB.shtrek[m.type === 'loader' ? 'excavator' : 'truck'];
+  const active = r.sd.node;
+  return list.map(x => {
+    const K = season === 'winter' ? x.w : x.s;
+    let p = P.P0 * K, lvl = levelByP(p), isActive = false;
+    if (x.g === active && r.nodeP != null) { p = r.nodeP; lvl = r.level; isActive = true; }
+    return { name: isActive ? (r.kind === 'risk' ? r.sd.name : r.sd.system) : x.name, proxy: isActive && x.name !== (r.kind === 'risk' ? r.sd.name : r.sd.system) ? x.name : '', K, p, idx: Math.round(100 * (1 - p)), lvl, isActive };
+  }).sort((a, b) => (b.isActive - a.isActive) || (a.idx - b.idx));
+}
+function shiftQueue() {
+  return KB.machines.map(m => evaluate(m)).sort((a, b) => (RANK[b.level] - RANK[a.level]) || (b.el - a.el));
+}
+
+/* =====================================================================
+   ФОРМАТ И ЗНАЧКИ
+   ===================================================================== */
+function fmt(x, d = 1) {
+  if (x == null || isNaN(x)) return '—';
+  const neg = x < 0; const s = Math.abs(x).toFixed(d); let [i, f] = s.split('.');
+  i = i.replace(/\B(?=(\d{3})+(?!\d))/g, NB);
+  return (neg ? '−' : '') + i + (f ? ',' + f : '');
+}
+const fmtInt = x => fmt(x, 0);
+const pct = (p, d = 1) => fmt(p * 100, d) + NB + '%';
+const lc = s => (s && s.length > 1 && s[1] === s[1].toLowerCase() && s[1] !== s[1].toUpperCase()) ? s[0].toLowerCase() + s.slice(1) : s;
+const cap = s => s ? s[0].toUpperCase() + s.slice(1) : s;
+const pctS = p => (p > 0.995 && p < 1) ? pct(p, 2) : pct(p);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const ICON = {
+  S: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M12 3 2.5 20h19z"/><path d="M12 10v4.5M12 17.4v.2"/></svg>',
+  P2: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m5 13 7-6 7 6M5 19l7-6 7 6"/></svg>',
+  P1: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="m5 16 7-7 7 7"/></svg>',
+  P0: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M8.5 12h7"/></svg>',
+  back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
+  moon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>',
+  sun: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>',
+  lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3"/></svg>',
+  focus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="2.5"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3"/></svg>',
+  check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>',
+  cross: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M7 7l10 10M17 7 7 17"/></svg>',
+  eye: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+  pulse: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2.5-6 4 12 2.5-6H21"/></svg>',
+  list: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11M4 6h.5M4 12h.5M4 18h.5"/></svg>',
+  info: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.4"/></svg>',
+  mark: '<svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><path d="M7 38c5-2 7-7 10-12s6-9 12-11" stroke="#00B3BC" stroke-width="3" stroke-linecap="round" stroke-dasharray="1 6.5"/><circle cx="35" cy="13" r="6.5" fill="#F2A21B"/><circle cx="35" cy="13" r="2.4" fill="#0D1B3A"/></svg>'
+};
+const lvBadge = (lvl, lg = false) => { const L = KB.levels[lvl]; return `<span class="lv ${L.cls}${lg ? ' lg' : ''}">${ICON[lvl]}${L.code}</span>`; };
+
+/* =====================================================================
+   ГРАФИК РИСКА P500 (SVG, ступенчатый, ось — наработка)
+   ===================================================================== */
+function riskChart(main, { half = null, noSh = null, sel = null, w = 380, h = 236 } = {}) {
+  const pad = { l: 38, r: 12, t: 16, b: 34 };
+  const x0 = 5100, x1 = 6340;
+  const X = mh => pad.l + (mh - x0) / (x1 - x0) * (w - pad.l - pad.r);
+  const Y = p => pad.t + (1 - p) * (h - pad.t - pad.b);
+  const step = rows => rows.map((r, i) => (i ? `H${X(r.mh).toFixed(1)}V${Y(r.p).toFixed(1)}` : `M${X(r.mh).toFixed(1)} ${Y(r.p).toFixed(1)}`)).join('') + `H${X(x1 - 30).toFixed(1)}`;
+  let g = '';
+  g += `<rect x="${pad.l}" y="${Y(1)}" width="${w - pad.l - pad.r}" height="${Y(P.TH_P2) - Y(1)}" fill="var(--p2)" opacity=".10"/>`;
+  g += `<rect x="${pad.l}" y="${Y(P.TH_P2)}" width="${w - pad.l - pad.r}" height="${Y(P.TH_P1) - Y(P.TH_P2)}" fill="var(--p1)" opacity=".08"/>`;
+  for (const v of [0, .5, .75, 1]) g += `<line x1="${pad.l}" x2="${w - pad.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)" stroke-width="1"/><text x="${pad.l - 6}" y="${Y(v) + 4}" text-anchor="end" font-size="11.5" fill="var(--muted)">${v * 100}</text>`;
+  g += `<text x="${pad.l - 6}" y="${Y(P.TH_P2) + 4}" text-anchor="end" font-size="11.5" font-weight="800" fill="var(--p2)">35</text><text x="${pad.l - 6}" y="${Y(P.TH_P1) + 4}" text-anchor="end" font-size="11.5" font-weight="800" fill="var(--p1)">10</text>`;
+  for (const mh of [5200, 5400, 5600, 5800, 6000, 6200]) g += `<text x="${X(mh)}" y="${h - pad.b + 16}" text-anchor="middle" font-size="11.5" fill="var(--muted)">${fmtInt(mh)}</text>`;
+  g += `<text x="${w - pad.r}" y="${h - 4}" text-anchor="end" font-size="11.5" fill="var(--muted)">наработка, мч</text>`;
+  g += `<line x1="${pad.l}" x2="${w - pad.r}" y1="${Y(P.TH_P2)}" y2="${Y(P.TH_P2)}" stroke="var(--p2)" stroke-width="1.6" stroke-dasharray="5 4"/>`;
+  g += `<line x1="${pad.l}" x2="${w - pad.r}" y1="${Y(P.TH_P1)}" y2="${Y(P.TH_P1)}" stroke="var(--p1)" stroke-width="1.6" stroke-dasharray="5 4"/>`;
+  const m5 = main.find(r => r.date === '14.09'), p2 = main.find(r => r.date === '18.04');
+  if (m5 && p2) {
+    g += `<line x1="${X(m5.mh)}" x2="${X(m5.mh)}" y1="${Y(1)}" y2="${Y(0)}" stroke="var(--s)" stroke-width="1.6"/>`;
+    g += `<rect x="${X(m5.mh) - 70}" y="${Y(0.25) - 12}" width="66" height="16" rx="4" fill="var(--surface)"/><text x="${X(m5.mh) - 6}" y="${Y(0.25)}" text-anchor="end" font-size="11.5" font-weight="700" fill="var(--s)">второй М5</text>`;
+    const yb = Y(0.045);
+    g += `<line x1="${X(p2.mh) + 3}" x2="${X(m5.mh) - 3}" y1="${yb}" y2="${yb}" stroke="var(--text)" stroke-width="1.4"/><path d="M${X(p2.mh) + 3} ${yb}l7 -4v8zM${X(m5.mh) - 3} ${yb}l-7 -4v8z" fill="var(--text)"/>`;
+    const cx = (X(p2.mh) + X(m5.mh)) / 2;
+    g += `<rect x="${cx - 54}" y="${yb - 20}" width="108" height="17" rx="4" fill="var(--surface)"/><text x="${cx}" y="${yb - 7}" text-anchor="middle" font-size="12.5" font-weight="800" fill="var(--text)">149 сут · 705 мч</text>`;
+  }
+  if (noSh) g += `<path d="${step(noSh)}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-dasharray="1.5 4" stroke-linecap="round"/>`;
+  if (half) g += `<path d="${step(half)}" fill="none" stroke="var(--faint)" stroke-width="2" stroke-dasharray="6 4"/>`;
+  g += `<path d="${step(main)}" fill="none" stroke="var(--data)" stroke-width="3.2" stroke-linejoin="round"/>`;
+  const lab = { '12.02': [0, -9], '05.03': [-2, -9], '18.04': [-4, -9], '30.05': [0, -9], '20.07': [0, -9], '14.09': [20, -8] };
+  main.forEach(r => {
+    const on = sel === r.date;
+    g += `<circle cx="${X(r.mh)}" cy="${Y(r.p)}" r="${on ? 6.5 : 4.2}" fill="${on ? 'var(--accent)' : 'var(--data)'}" stroke="var(--bg)" stroke-width="2"/>`;
+    if (lab[r.date]) g += `<text x="${X(r.mh) + lab[r.date][0]}" y="${Y(r.p) + lab[r.date][1]}" text-anchor="middle" font-size="12" font-weight="750" fill="var(--text)">${fmt(r.p * 100, 1)}</text>`;
+  });
+  return `<svg class="chart" viewBox="0 0 ${w} ${h}" role="img" aria-label="Кривая риска P500 Unit Rig МТ3300АС">${g}</svg>`;
+}
+
+/* =====================================================================
+   ЭКРАНЫ
+   ===================================================================== */
+const V = {};
+const UI = { season: {}, chronoSel: '18.04', draft: {}, disagree: false };
+
+V.queue = () => {
+  const q = shiftQueue();
+  const cnt = { S: 0, P2: 0, P1: 0, P0: 0 }; q.forEach(r => cnt[r.level]++);
+  let html = `<div class="tally">${['S', 'P2', 'P1', 'P0'].map(l => `<div class="${KB.levels[l].cls}"><b>${cnt[l]}</b><span>${ICON[l]}${KB.levels[l].code}</span></div>`).join('')}</div>
+  <p class="note">Учебная смена: ситуации С1–С4 и хронология Unit Rig (прил. 06) на одном ММО. Номера бортов присвоены условно: учебные данные обезличены. Порядок: S → П2 → П1 → П0, внутри класса — по ожидаемому ущербу EL.</p>`;
+  let cur = null;
+  for (const r of q) {
+    if (r.level !== cur) { cur = r.level; html += `<div class="grp">${lvBadge(cur)}<p>${KB.levels[cur].act[0].toUpperCase() + KB.levels[cur].act.slice(1)}</p></div>`; }
+    const m = r.m, L = r.lvl;
+    html += `<article class="mcard ${L.cls}">
+      <div class="rail">${ICON[r.level]}<span>${L.code}</span></div>
+      <div class="mbody">
+        <div class="mtop"><div class="plate${m.plate.length > 4 ? ' txt' : ''}">${m.plate}</div>
+          <div class="mid"><b>${m.model}${m.demo ? '<span class="demo">демо</span>' : ''}</b><span>${fmtInt(m.mh)} мч, ${m.when}</span></div>
+          <div class="mel"><b>${fmt(r.el, 1)}</b><span>EL, тыс.${NB}у.е.</span></div></div>
+        <div class="mhyp"><span>${esc(r.top.name)}</span><b>${pct(r.top.p)}</b></div>
+        ${r.fired.length ? `<div class="chips">${r.fired.map(f => `<span class="chip${f.code === 'R-S' ? ' s' : ''}">${f.code}</span>`).join('')}</div>` : ''}
+        <a class="btn pri block" href="#machine-${m.id}">Открыть</a>
+      </div></article>`;
+  }
+  return { title: 'Смена', sub: 'Очередь проверок на ММО', html, mark: true };
+};
+
+V.machine = id => {
+  const m = M(id); if (!m) return V.notfound();
+  const r = evaluate(m);
+  const autoSeason = seasonOfMonth(m.month);
+  const season = UI.season[m.id] || autoSeason;
+  const nodes = nodeTable(m, r, season);
+  const L = r.lvl;
+  let verdict;
+  if (r.kind === 'diag') verdict = `<b>${esc(r.sd.system)}: ${lc(esc(r.top.name))} — ${pct(r.top.p)}</b><p class="small">P(дефект есть) ${pctS(r.pDef)}; EL ${fmt(r.el, 1)} тыс. у.е.${r.sd.falseH ? ' (без ложного сезонного сигнала)' : ''}. ${L.act[0].toUpperCase() + L.act.slice(1)}.</p>`;
+  else verdict = `<b>${esc(r.sd.name)}: риск отказа на 500 мч — ${pct(r.p)}</b><p class="small">${r.fired.length ? r.fired.map(f => f.code + ': ' + esc(f.why)).join('; ') + '. ' : ''}EL ${fmt(r.el, 1)} тыс. у.е. ${L.act[0].toUpperCase() + L.act.slice(1)}.</p>`;
+  let html = `<div class="hero"><div class="plate big${m.plate.length > 4 ? ' txt' : ''}">${m.plate}</div><div><div class="h-model">${m.model}${m.demo ? '<span class="demo">демо</span>' : ''}</div><div class="small">${fmtInt(m.mh)} мч, ${m.when}, ${SEASON[autoSeason]}</div><div class="small">${m.sit === 'демо' ? 'демо-данные [Д]' : 'прил. 06: ' + m.sit}</div></div></div>
+  <div class="verdict ${L.cls}">${lvBadge(r.level, true)}${verdict}</div>
+  <div class="row3"><a class="btn" href="#observe-${m.id}">${ICON.eye}Наблюдение</a><a class="btn pri" href="#diag-${m.id}">${ICON.pulse}Диагноз</a><a class="btn" href="#checklist-${m.id}">${ICON.list}ЕТО</a></div>`;
+  html += `<section class="sec"><h2>Индекс узлов, 0–100</h2>
+    <div class="seg" role="group" aria-label="Сезон для K_арк">${['winter', 'summer'].map(s => `<button data-act="season" data-id="${m.id}" data-v="${s}" aria-pressed="${season === s}">${s === 'winter' ? 'Зима, 8,5 мес.' : 'Лето, 3,5 мес.'}${s === autoSeason ? ' ●' : ''}</button>`).join('')}</div>
+    <div class="panel"><ul class="nodes">${nodes.map(x => `<li><span class="nn">${x.isActive ? lvBadge(x.lvl) + ' ' : ''}${esc(x.name)}${x.proxy ? `<br><span class="small">K<sub>арк</sub> взят по узлу «${esc(lc(x.proxy))}»</span>` : ''}</span><span class="nk">K<sub>арк</sub> ${fmt(x.K, 2)}</span>
+      <div class="nb"><div class="bar ${x.isActive ? KB.levels[x.lvl].cls : ''}"><i style="width:${Math.max(2, x.idx)}%"></i></div><span class="ni">${x.idx}</span></div></li>`).join('')}</ul></div>
+    <p class="small" style="margin-top:8px">Индекс = 100 · (1 − P). Для узла с признаками P — оценка агента, для остальных P = p₀ · K<sub>арк</sub>, где p₀ = 4 % <span class="ev d">Д</span>. K<sub>арк</sub> — относительный арктический множитель программы «Штрек»: Айхал к умеренному эталону <span class="ev r">Р</span>.</p></section>`;
+  // тропы
+  if (m.id === '1338') {
+    const all = replay();
+    const selRow = all.find(x => x.date === UI.chronoSel) || all[3];
+    html += `<section class="sec"><h2>Активная тропа: гидросистема</h2><div class="panel"><div class="trail">${all.slice(0, 4).map(x => `<div class="st${x.rules.length ? ' hot' : ''}"><b>${x.date}.2025, ${fmtInt(x.mh)} мч</b><span>${esc(x.text)}</span></div>`).join('')}</div></div></section>
+    <section class="sec"><h2>Ретро-прогон P500</h2><p class="small">Что агент показал бы на каждую дату хронологии прил. 06. Смена — 18.04.</p>
+      <div class="datebar" role="group" aria-label="Дата хронологии">${all.map(x => `<button data-act="chrono" data-v="${x.date}" aria-pressed="${x.date === selRow.date}">${x.date}</button>`).join('')}</div>
+      <div class="panel">${riskChart(all, { sel: selRow.date })}
+      <div class="facts"><span>${selRow.date}: <b>${pct(selRow.p)}</b></span><span>${lvBadge(BY_RANK[selRow.lvl])}</span><span>${esc(selRow.rec)}</span></div></div></section>`;
+  } else if (m.trail && m.trail.length) {
+    html += `<section class="sec"><h2>Активная тропа: ${esc(r.kind === 'diag' ? lc(r.sd.system) : lc(r.sd.name))}</h2><div class="panel"><div class="trail">${m.trail.map(x => `<div class="st${x.hot ? ' hot' : ''}"><b>${x.w}</b><span>${esc(x.t)}</span></div>`).join('')}</div></div></section>`;
+  } else {
+    html += `<section class="sec"><h2>Активные тропы</h2><p class="muted">Повторов по узлам нет.</p></section>`;
+  }
+  // долг осмотра и ИПО
+  const eto = store.get('eto.' + m.id, null);
+  const ipo = eto && eto.closed ? eto.ipo : null;
+  html += `<section class="sec"><h2>Долг осмотра и полнота</h2><div class="panel"><dl class="kv"><dt>Долг осмотра</dt><dd>${m.debt.length ? m.debt.length + ' ' + plural(m.debt.length, 'пункт', 'пункта', 'пунктов') : 'нет'}</dd><dt>ИПО последнего ЕТО</dt><dd>${ipo != null ? pct(ipo, 0) : 'нет записи в прототипе'}</dd></dl>
+    ${m.debt.length ? `<ul class="plain" style="margin-top:8px">${m.debt.map(d => `<li>${esc(d)}</li>`).join('')}</ul>` : ''}</div></section>`;
+  // история
+  const jr = store.get('journal', []).filter(j => j.machine === m.id).slice(-5).reverse();
+  html += `<section class="sec"><h2>История событий</h2><div class="panel"><ul class="log">`;
+  if (m.id === '1338') html += replay().slice(0, 4).map(x => `<li><b>${x.date}.2025</b>, ${fmtInt(x.mh)} мч — ${esc(x.text)}</li>`).join('');
+  else if (m.trail && m.trail.length) html += m.trail.map(x => `<li><b>${x.w}</b> — ${esc(x.t)}</li>`).join('');
+  html += jr.map(j => `<li><b>${j.when}</b> — решение механика: ${j.decision === 'agree' ? 'согласен' : 'не согласен (' + esc(j.reason) + ')'}; ${KB.levels[j.level].code}, ${esc(j.top)}</li>`).join('');
+  if (!jr.length && !(m.trail && m.trail.length) && m.id !== '1338') html += '<li class="muted">Событий нет</li>';
+  html += `</ul></div></section>`;
+  return { title: `Борт ${m.plate}`, sub: 'Паспорт здоровья', html, back: '#queue' };
+};
+
+V.observe = id => {
+  const m = M(id); if (!m) return V.notfound();
+  const cur = currentObs(m);
+  const d = UI.draft[m.id] || (UI.draft[m.id] = { sys: cur.sys, signs: new Set(cur.signs), nums: Object.assign({}, cur.nums) });
+  const sd = sysDef(d.sys);
+  let html = `<h2>Система</h2><div class="sysgrid">${m.systems.map(k => { const s = sysDef(k); return `<button data-act="sys" data-id="${m.id}" data-v="${k}" aria-pressed="${k === d.sys}">${esc(s.system)}<small>${s.kind === 'diag' ? 'дифференциальный диагноз' : 'прогноз узла'}</small></button>`; }).join('')}</div>
+  <h2>Признаки</h2><div class="signs">`;
+  for (const s of sd.signs) {
+    const on = d.signs.has(s.id);
+    const tag = (s.rules || []).join(' ') + (s.lr ? (s.rules ? ' · ' : '') + 'LR ' + fmt(s.lr, 1) : '');
+    html += `<button class="sign" data-act="sign" data-id="${m.id}" data-v="${s.id}" aria-pressed="${on}"><span class="box">${ICON.check}</span><span>${esc(s.t)}</span>${tag ? `<span class="tag">${tag}</span>` : ''}</button>`;
+  }
+  html += `</div><h2>Замеры</h2><div class="fields">
+    <div class="field"><label for="f-l">Долив, л</label><input id="f-l" inputmode="decimal" type="number" step="0.5" min="0" data-num="liters" data-id="${m.id}" value="${d.nums.liters ?? ''}"></div>
+    <div class="field"><label for="f-r">Доливов за 14 сут</label><input id="f-r" inputmode="numeric" type="number" min="0" data-num="refills" data-id="${m.id}" value="${d.nums.refills ?? ''}"></div>
+    <div class="field"><label for="f-t">Температура, °C</label><input id="f-t" inputmode="decimal" type="number" step="1" data-num="temp" data-id="${m.id}" value="${d.nums.temp ?? ''}"></div>
+    <div class="field"><label for="f-m">Наработка, мч</label><input id="f-m" inputmode="numeric" type="number" min="0" data-num="mh" data-id="${m.id}" value="${d.nums.mh ?? ''}"></div></div>
+  <p class="small" style="margin-top:8px">Доливов ≥ 2 за 14 сут → R-04. Температура без эталона → R-11 (LR = 1). Наработка сравнивается с последним ремонтом узла → R-03.</p>
+  <div class="banner info" style="margin-top:12px">${ICON.info}<span>Голосового ввода в прототипе нет: в браузере нет офлайн-распознавания речи. В целевой версии — Vosk small-ru по словарю, с подтверждением на экране.</span></div>
+  <div style="margin-top:14px;display:grid;gap:10px"><button class="btn pri block" data-act="evaluate" data-id="${m.id}">${ICON.pulse}Оценить</button>
+  <button class="btn ghost block" data-act="resetobs" data-id="${m.id}">Вернуть учебный набор</button></div>`;
+  return { title: `Борт ${m.plate}`, sub: 'Наблюдение', html, back: '#machine-' + m.id };
+};
+
+V.diag = id => {
+  const m = M(id); if (!m) return V.notfound();
+  const r = evaluate(m);
+  const L = r.lvl;
+  const obs = r.obs;
+  let html = `<div class="verdict ${L.cls}" style="margin-top:2px">${lvBadge(r.level, true)}<b>${cap(L.act)}</b>
+    ${r.fired.filter(f => f.code === 'R-S').map(f => `<p class="small">R-S: ${esc(f.why)}.</p>`).join('')}
+    <p class="small">Источник наблюдений: ${obs.src === 'учебный набор' ? 'учебный набор прил. 06' : 'наблюдение ' + esc(obs.src)}. Рекомендация вспомогательная, решение о выпуске принимает ответственное лицо.</p></div>
+  <div class="minis" style="margin-top:0"><div><b>${pctS(r.kind === 'diag' ? r.pDef : r.p)}</b><span>${r.kind === 'diag' ? 'P(дефект есть)' : 'P500 узла'}</span></div><div><b>${fmt(r.el, 1)}</b><span>EL, тыс. у.е.</span></div><div><b>${r.fired.length}</b><span>${plural(r.fired.length, 'правило', 'правила', 'правил')}</span></div></div>`;
+  if (r.kind === 'diag') {
+    html += `<section class="sec"><h2>Гипотезы по узлу «${esc(r.sd.system)}»</h2><div class="panel"><ul class="hyp">${r.post.map(x => `<li><div class="hl"><span>${esc(r.sd.names[x.h])}</span><b>${pct(x.p)}</b></div><div class="bar"><i style="width:${Math.max(1, x.p * 100)}%"></i></div></li>`).join('')}</ul></div>
+    <p class="small" style="margin-top:8px">Наивный Байес с температурой τ = 0,6: P(H | признаки) ∝ P(H) · Π P(sᵢ | H)<sup>τ</sup>. ${r.sd.falseH ? `EL считается по P(реальный дефект) = ${pct(r.pReal)}: без ложного сезонного сигнала и без «дефекта нет». По P(дефект есть) EL = ${fmt(r.elQueue, 1)} тыс. у.е.` : ''}</p></section>`;
+  } else {
+    html += `<section class="sec"><h2>Риск узла «${esc(r.sd.name)}» на 500 мч</h2><div class="panel"><table class="t"><thead><tr><th>Шаг</th><th class="r">ρ·Σ ln LR</th><th class="r">P500</th></tr></thead><tbody>
+      <tr><td>Априор: p₀ 4 % × K<sub>арк</sub> ${fmt(r.rows[0].k, 2)} (${SEASON[seasonOfDate(r.rows[0].date)]})</td><td class="r">—</td><td class="r">${pct(P.P0 * r.rows[0].k)}</td></tr>
+      ${r.rows.map(x => `<tr><td>${x.date}, ${fmtInt(x.mh)} мч: ${esc(x.text)}${x.lrs.length ? ` (LR ${x.lrs.map(v => fmt(v, 1)).join(' × ')}${x.lrs.length > 1 ? ', ρ = 0,85' : ''})` : ''}${(x.rules || []).length ? ' <b>' + x.rules.join(', ') + '</b>' : ''}</td><td class="r">${x.lrs.length ? (x.inc >= 0 ? '+' : '') + fmt(x.inc, 2) : '0'}</td><td class="r"><b>${pct(x.p)}</b></td></tr>`).join('')}
+    </tbody></table></div><p class="small" style="margin-top:8px">L = logit(p₀ · K<sub>арк</sub>) + ρ · Σ ln LR; P = σ(L). Смена сезона сдвигает априор на logit(p₀·K<sub>лето</sub>) − logit(p₀·K<sub>зима</sub>).</p></section>`;
+  }
+  // правила
+  if (r.fired.length) html += `<section class="sec"><h2>Сработавшие правила</h2><div class="panel why">${r.fired.map(f => `<div class="w rule"><b>${f.code} → ${KB.rules[f.code].min ? '≥ ' + KB.levels[KB.rules[f.code].min].code : 'без смены класса'}</b><span>${esc(KB.rules[f.code].text)}. Основание: ${esc(lc(f.why))}. Источник: ${esc(KB.rules[f.code].src)}.</span></div>`).join('')}</div></section>`;
+  // почему
+  if (r.kind === 'diag') {
+    const h1 = r.post[0].h, h2 = r.post[1].h;
+    html += `<section class="sec"><h2>Почему</h2><p class="small">Признак → правдоподобие для главной гипотезы и ближайшей альтернативы → правило → источник.</p><div class="panel why">${r.signs.map(s => {
+      const a = s.L[h1] ?? 0.5, b = s.L[h2] ?? 0.5; const dl = P.TAU * Math.log(a / b);
+      return `<div class="w${(s.rules || []).length ? ' rule' : ''}"><b>${esc(s.t)}</b><span>P(s | ${h1}) = ${fmt(a, 2)} · P(s | ${h2}) = ${fmt(b, 2)} → вклад τ·ln = ${dl >= 0 ? '+' : ''}${fmt(dl, 2)}${(s.rules || []).length ? ' → ' + s.rules.join(', ') : ''}. ${esc(s.src)}.</span></div>`;
+    }).join('') || '<p class="muted">Признаки не выбраны</p>'}</div><p class="small" style="margin-top:8px">${h1} — ${lc(esc(r.sd.names[h1]))}; ${h2} — ${lc(esc(r.sd.names[h2]))}.</p></section>`;
+    html += `<section class="sec"><h2>Следующая проверка</h2><p class="small">Порядок — по приросту информации на минуту: ΔH = H(до) − E[H(после)], бит.</p><div class="panel"><ol class="checks">${r.checks.map(c => `<li><span class="ct">${esc(c.t)}</span><span class="cm">${fmt(c.min, 0)} мин</span><span class="cs">${fmt(c.ig, 3)} бит, ${fmt(c.rate, 3)} бит/мин · ${esc(c.src)}</span></li>`).join('')}${r.mandatory.map(c => `<li class="mand"><span class="ct">${esc(c.t)}</span><span class="cm">обязательно</span><span class="cs">${esc(c.src)}</span></li>`).join('')}</ol></div></section>`;
+  } else {
+    html += `<section class="sec"><h2>Почему</h2><div class="panel why">${r.rows.filter(x => x.lrs.length).map(x => `<div class="w${(x.rules || []).length ? ' rule' : ''}"><b>${x.date}: ${esc(x.text)}</b><span>${x.signs.map(id => `LR ${fmt(SIGN[id].lr, 1)} — ${esc(SIGN[id].src)}`).join('; ')}${(x.rules || []).length ? ' → ' + x.rules.join(', ') : ''}.</span></div>`).join('') || '<p class="muted">Признаков нет: риск равен априору узла.</p>'}</div></section>`;
+    html += `<section class="sec"><h2>Следующая проверка</h2><div class="panel"><ol class="checks">${r.actions.map(c => `<li><span class="ct">${esc(c.t)}</span><span class="cm">${KB.levels[r.level].code}</span></li>`).join('')}</ol></div></section>`;
+  }
+  html += `<section class="sec"><h2>Что подготовить</h2><div class="panel"><ul class="plain">${r.prepare.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div></section>`;
+  html += `<section class="sec"><h2>Черновик сообщения М2</h2><textarea class="draft" id="m2" aria-label="Черновик М2">${esc(m2Text(r))}</textarea>
+    <button class="btn block" style="margin-top:8px" data-act="copy">Скопировать текст</button></section>`;
+  const jr = store.get('journal', []).filter(j => j.machine === m.id).slice(-3).reverse();
+  html += `<section class="sec"><h2>Решение механика</h2><div class="decision" id="decision">
+    <button class="btn agree block" data-act="agree" data-id="${m.id}">${ICON.check}Согласен</button>
+    <button class="btn block" data-act="disagree" data-id="${m.id}">${ICON.cross}Не согласен — причина</button>
+    ${UI.disagree ? `<div class="reasons">${['Другая причина по осмотру', 'Признак записан ошибочно', 'Уже устранено на месте', 'Нет окна или запчасти'].map(t => `<button class="btn" data-act="reason" data-id="${m.id}" data-v="${t}">${t}</button>`).join('')}</div>` : ''}
+    </div>${jr.length ? `<div class="panel" style="margin-top:10px"><ul class="log">${jr.map(j => `<li><b>${j.when}</b> — ${j.decision === 'agree' ? 'согласен' : 'не согласен: ' + esc(j.reason)}; записано в журнал (пакет ${j.kb})</li>`).join('')}</ul></div>` : ''}
+    <p class="small" style="margin-top:8px">Решение пишется в журнал с версией пакета знаний и входами. Несогласие — легитимное решение и обучающий сигнал.</p></section>`;
+  return { title: `Борт ${m.plate}`, sub: 'Диагноз', html, back: '#machine-' + m.id };
+};
+
+function m2Text(r) {
+  const m = r.m, L = r.lvl;
+  const lines = [`М2 · черновик агента СЛЕД`, `Машина: ${m.model}, борт ${m.plate}, ${fmtInt(r.obs.nums?.mh || m.mh)} мч`];
+  if (r.kind === 'diag') {
+    lines.push(`Узел: ${lc(r.sd.system)}`);
+    lines.push(`Признаки: ${r.signs.map(s => lc(s.t)).join('; ') || '—'}`);
+    lines.push(`Гипотеза: ${lc(r.top.name)} (${pct(r.top.p, 0)}); далее ${r.post.slice(1, 3).map(x => lc(r.sd.names[x.h]) + ' (' + pct(x.p, 0) + ')').join(', ')}`);
+    lines.push(`Проверки: ${r.checks.slice(0, 3).map((c, i) => `${i + 1}) ${lc(c.t)}, ${c.min} мин`).join('; ')}`);
+  } else {
+    lines.push(`Узел: ${lc(r.sd.name)}`);
+    lines.push(`Риск отказа на 500 мч: ${pct(r.p)}`);
+    lines.push(`Проверки: ${r.actions.map(a => lc(a.t)).join('; ')}`);
+  }
+  const n = r.obs.nums || {};
+  const meas = [n.liters ? `долив ${n.liters} л` : '', n.refills ? `доливов за 14 сут: ${n.refills}` : '', n.temp ? `t ${n.temp} °C (без эталона)` : ''].filter(Boolean);
+  if (meas.length) lines.push(`Замеры: ${meas.join('; ')}`);
+  lines.push(`Класс: ${L.code}${r.fired.length ? ' (' + r.fired.map(f => f.code).join(', ') + ')' : ''}; ${L.act}`);
+  lines.push(`Подготовить: ${r.prepare.map(lc).join('; ')}`);
+  lines.push(`Ожидаемый ущерб: ${fmt(r.el, 1)} тыс. у.е.`);
+  lines.push(`Решение о выпуске принимает ответственное лицо (ФНП № 505). Рекомендация агента вспомогательная.`);
+  lines.push(`Пакет знаний ${KB.meta.version} от ${KB.meta.date}`);
+  return lines.join('\n');
+}
+const plural = (n, a, b, c) => { const m10 = n % 10, m100 = n % 100; return (m10 === 1 && m100 !== 11) ? a : (m10 >= 2 && m10 <= 4 && (m100 < 10 || m100 >= 20)) ? b : c; };
+
+/* ЕТО: адаптивный чек-лист с «храповиком безопасности» */
+function etoPlan(m, r) {
+  const season = seasonOfMonth(m.month);
+  const nodes = nodeTable(m, r, season);
+  const pOf = g => { if (g === r.sd.node && r.nodeP != null) return r.nodeP; const x = KB.shtrek.truck.find(n => n.g === g); return x ? P.P0 * (season === 'winter' ? x.w : x.s) : 0; };
+  const topP = Math.max(...nodes.map(n => n.p));
+  const ops = KB.eto.ops.map(o => Object.assign({}, o, { risk: o.g.includes('*') ? topP : Math.max(0, ...o.g.map(pOf)) }));
+  const start = ops.filter(o => o.start), safe = ops.filter(o => o.safe), last = ops.filter(o => o.last);
+  const rest = ops.filter(o => !o.start && !o.safe && !o.last).sort((a, b) => b.risk - a.risk);
+  // фокус-проверки: лучшие по информации на минуту, суммарно ≤ 120 с, не больше 3
+  let focus = [], acc = 0;
+  const cand = r.kind === 'diag' ? r.checks.map(c => ({ t: c.t, s: c.min * 60, why: `${fmt(c.rate, 3)} бит/мин` })) : (r.sd.focus || []).map(c => ({ t: c.t, s: c.s, why: 'фокус по узлу' }));
+  for (const c of cand) { if (focus.length >= P.FOCUS_MAX_N) break; if (acc + c.s <= P.FOCUS_MAX_S) { focus.push(c); acc += c.s; } }
+  if (r.level === 'P0') { focus = []; acc = 0; }
+  focus = focus.map((c, i) => Object.assign({ n: 'Ф' + (i + 1), focus: true }, c));
+  return { start, safe, rest, last, focus, focusS: acc, norm: KB.eto.ops.reduce((a, o) => a + o.s, 0), safeS: safe.reduce((a, o) => a + o.s, 0) };
+}
+const DEMO = new URLSearchParams(location.search).get('demo');
+function etoState(m) {
+  const st = store.get('eto.' + m.id, null);
+  if (st) return st;
+  if (DEMO === 'eto') { const t = Date.now() - 113000; const d = { start: t, marks: { '1': { ts: t + 35000, dur: 35, formal: false }, '3': { ts: t + 107000, dur: 72, formal: false } }, decision: null, closed: false }; return d; }
+  return { start: null, marks: {}, decision: null, closed: false };
+}
+function etoIPO(plan, st) {
+  const all = [...plan.start, ...plan.safe, ...plan.rest, ...plan.last];
+  const tot = all.reduce((a, o) => a + o.s, 0);
+  const ok = all.reduce((a, o) => a + (st.marks[o.n] && !st.marks[o.n].formal ? o.s : 0), 0);
+  return ok / tot;
+}
+function etoSeq(plan) { return [...plan.start, ...plan.safe, ...plan.focus, ...plan.rest, ...plan.last]; }
+function lastMarkTs(st) { const v = Object.values(st.marks).map(x => x.ts); return Math.max(st.start || 0, ...v); }
+
+V.checklist = id => {
+  const m = M(id); if (!m) return V.notfound();
+  const r = evaluate(m);
+  if (m.noEto) return { title: `Борт ${m.plate}`, sub: 'ЕТО', back: '#machine-' + m.id, html: `<div class="banner info">${ICON.info}<span>В прил. 05 есть СОП ЕТО только для БелАЗ-7558N. Для ${m.model} чек-лист подключается после загрузки его СОП в пакет знаний; фокус-проверки агента — на экране «Диагноз».</span></div><a class="btn pri block" style="margin-top:12px" href="#diag-${m.id}">Открыть диагноз</a>` };
+  const plan = etoPlan(m, r);
+  const st = etoState(m);
+  const ipo = etoIPO(plan, st);
+  const seq = etoSeq(plan);
+  const mandatory = [...plan.start, ...plan.safe, ...plan.rest, ...plan.last];
+  const doneN = mandatory.filter(o => st.marks[o.n]).length;
+  const safeDone = [...plan.start, ...plan.safe].every(o => st.marks[o.n]);
+  const nextSafe = [...plan.start, ...plan.safe].find(o => !st.marks[o.n]);
+  const elapsed = st.start ? Math.round((Date.now() - st.start) / 1000) : 0;
+  const sinceLast = st.start ? (Date.now() - lastMarkTs(st)) / 1000 : 0;
+  const L = r.lvl;
+  let html = `<div class="etohead"><div><b id="eto-ipo">${pct(ipo, 0)}</b><span>ИПО</span></div><div><b>${doneN}/${mandatory.length}</b><span>обязательных</span></div><div><b id="eto-time">${mmss(elapsed)}</b><span>норматив ${fmt(plan.norm / 60, 2)} мин${plan.focusS ? ' + ' + fmt(plan.focusS / 60, 1) : ''}</span></div></div>`;
+  if (m.model !== 'БелАЗ 7558N') html += `<div class="banner info" style="margin-bottom:10px">${ICON.info}<span>Шаблон СОП ЕТО БелАЗ-7558N (прил. 05). Для ${m.model} — свой СОП в целевой версии; порядок и фокус уже считаются по рискам этой машины.</span></div>`;
+  if (r.level === 'S') html += `<div class="banner">${ICON.S}<span><b>Класс S.</b> ЕТО не закрывается без записи решения ответственного лица. Причина: ${r.fired.filter(f => f.code === 'R-S').map(f => esc(lc(f.why))).join('; ')}.</span></div>`;
+  if (!st.start) html += `<button class="btn pri block" style="margin-top:12px" data-act="etostart" data-id="${m.id}">Начать ЕТО</button>`;
+  const opRow = (o, kind) => {
+    const mk = st.marks[o.n];
+    const isSafe = kind === 'safe' || kind === 'start';
+    let state = '', btn = '';
+    if (mk) {
+      state = mk.formal ? ' formal' : ' done';
+      btn = `<span class="flag${mk.formal ? '' : ' ok'}">${mk.formal ? 'формально: ' + mk.dur + ' с из ' + o.s : 'выполнено за ' + mk.dur + ' с'}</span>`;
+    } else if (!st.start) {
+      btn = '';
+    } else if (isSafe) {
+      if (nextSafe && nextSafe.n === o.n) {
+        const need = Math.ceil(o.s * P.FORMAL - sinceLast);
+        btn = need > 0 ? `<button class="btn" disabled data-wait="${o.n}">${ICON.lock}Ещё ${need} с</button>` : `<button class="btn pri" data-act="mark" data-id="${m.id}" data-v="${o.n}">Выполнено</button>`;
+      } else btn = `<button class="btn" disabled>${ICON.lock}По порядку</button>`;
+    } else {
+      btn = safeDone ? `<button class="btn" data-act="mark" data-id="${m.id}" data-v="${o.n}">Выполнено</button>` : `<button class="btn" disabled>${ICON.lock}После блока безопасности</button>`;
+    }
+    const meta = kind === 'focus' ? `фокус агента · ${o.s} с · ${esc(o.why)}` : `оп. ${o.n} · норматив ${o.s} с${kind === 'rest' && o.risk ? ' · риск узла ' + pct(o.risk, 0) : ''}`;
+    return `<div class="op ${kind === 'safe' || kind === 'start' ? 'safe' : kind}${state}"><div class="on">${kind === 'focus' ? o.n : o.n}</div><div><div class="ot">${esc(o.t)}</div><div class="om">${meta}</div></div>${btn ? `<div class="ob">${btn}</div>` : ''}</div>`;
+  };
+  html += `<div class="blk"><h2>${ICON.lock}Блок безопасности, ${fmt(plan.safeS / 60, 1)} мин</h2><p>Первым и заблокирован: обязательное не пропускается и не сокращается. Кнопка открывается после 30 % норматива.</p><div class="panel">${plan.start.map(o => opRow(o, 'start')).join('')}${plan.safe.map(o => opRow(o, 'safe')).join('')}</div></div>`;
+  if (plan.focus.length) html += `<div class="blk"><h2>${ICON.focus}Фокус-проверки агента, +${fmt(plan.focusS / 60, 1)} мин</h2><p>Добавлены по рискам этой машины, ≤ 2 мин суммарно.</p><div class="panel">${plan.focus.map(o => opRow(o, 'focus')).join('')}</div></div>`;
+  html += `<div class="blk"><h2>${ICON.list}Остальные операции по риску машины</h2><p>Отметка быстрее 30 % норматива помечается как «формальная» и снижает ИПО.</p><div class="panel">${plan.rest.map(o => opRow(o, 'rest')).join('')}${plan.last.map(o => opRow(o, 'rest')).join('')}</div></div>`;
+  const allDone = mandatory.every(o => st.marks[o.n]);
+  const needDecision = r.level === 'S';
+  html += `<div class="blk"><h2>Закрытие ЕТО</h2>`;
+  if (needDecision) html += `<p>Решение ответственного лица (агент его не предлагает):</p><div class="row2"><button class="btn${st.decision === 'допущена' ? ' pri' : ''}" data-act="etodec" data-id="${m.id}" data-v="допущена">Выпуск разрешён</button><button class="btn${st.decision === 'не допущена' ? ' pri' : ''}" data-act="etodec" data-id="${m.id}" data-v="не допущена">Не выпускать, М5</button></div>`;
+  html += `<button class="btn pri block" style="margin-top:10px" data-act="etoclose" data-id="${m.id}" ${allDone && (!needDecision || st.decision) && !st.closed ? '' : 'disabled'}>${st.closed ? 'ЕТО закрыто, ИПО ' + pct(st.ipo, 0) : 'Закрыть ЕТО'}</button>
+    <button class="btn ghost block" style="margin-top:8px" data-act="etoreset" data-id="${m.id}">Сбросить ЕТО</button></div>`;
+  return { title: `Борт ${m.plate}`, sub: `ЕТО ${KB.eto.model}, ${L.code}`, html, back: '#machine-' + m.id, tick: !!st.start && !st.closed };
+};
+const mmss = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+
+/* =====================================================================
+   АПРОБАЦИЯ: регрессионный тест «JS = Python»
+   ===================================================================== */
+function runTests() {
+  const t0 = performance.now();
+  const checks = [];
+  const r4 = x => Math.round(x * 1e4) / 1e4, r1 = x => Math.round(x * 10) / 10;
+  const num = (label, js, py, round) => { const v = round(js); checks.push({ label, js: v, py, ok: Math.abs(v - py) <= 0.001, kind: 'num' }); };
+  const cat = (label, js, py) => checks.push({ label, js, py, ok: js === py, kind: 'cat' });
+  const lvlName = l => l === 'S' ? 'S' : KB.levels[l].code;
+  const normPy = s => s.startsWith('S') ? 'S' : s;
+  const sits = ['C1', 'C2', 'C3', 'C4'].map((k, i) => {
+    const sd = KB.sets[k];
+    const post = diagnose(sd.priors, sd.signs);
+    const exp = EXPECTED.situations[i];
+    const pDef = 1 - post.find(x => x.h === 'H0').p;
+    const safety = sd.signs.some(s => (s.rules || []).includes('R-S'));
+    const level = safety ? 'S' : levelByP(pDef);
+    const m = KB.machines.find(mm => mm.set === k);
+    const e = el(pDef, KB.tav[m.model], KB.cost[m.klass], KB.kv[m.type]);
+    exp.post.forEach(([name, p]) => { const h = Object.keys(sd.names).find(hh => sd.names[hh] === name); num(`${sd.title}: ${name}`, post.find(x => x.h === h).p, p, r4); });
+    cat(`${sd.title}: порядок гипотез`, post.map(x => sd.names[x.h]).join('|'), exp.post.map(x => x[0]).join('|'));
+    num(`${sd.title}: P(дефект есть)`, pDef, exp.p_def, r4);
+    num(`${sd.title}: EL, тыс. у.е.`, e, exp.el, r1);
+    cat(`${sd.title}: класс`, lvlName(level), normPy(exp.lvl));
+    return { k, sd, post, pDef, level, el: e, exp, m };
+  });
+  const queue = sits.slice().sort((a, b) => ((a.level === 'S' ? 0 : 1) - (b.level === 'S' ? 0 : 1)) || (b.el - a.el));
+  queue.forEach((q, i) => {
+    const [title, lvl, e] = EXPECTED.queue[i];
+    cat(`Очередь, место ${i + 1}: машина и класс`, `${q.sd.title} / ${lvlName(q.level)}`, `${title} / ${normPy(lvl)}`);
+    num(`Очередь, место ${i + 1}: EL`, q.el, e, r1);
+  });
+  const s4 = sits[3]; const pReal = s4.pDef - s4.post.find(x => x.h === 'H6').p;
+  num('С4: P(реальный дефект, без ложного сигнала)', pReal, EXPECTED.s4_p_def_real, r4);
+  num('С4: EL реального дефекта', el(pReal, 24.0, KB.cost.ld, 1.0), EXPECTED.s4_el_real, r1);
+  const base = replay(), half = replay(0.5), noSh = replay(1.0, false);
+  base.forEach((x, i) => { const e = EXPECTED.chronology[i];
+    num(`Unit Rig ${x.date}: наработка, мч`, x.mh, e.mh, v => v);
+    num(`Unit Rig ${x.date}: P500`, x.p, e.p, r4);
+    cat(`Unit Rig ${x.date}: уровень и метка`, `П${x.lvl} ${x.rule || '—'}`, `П${e.lvl} ${e.rule || '—'}`); });
+  half.forEach((x, i) => { const e = EXPECTED.chronology_half_lr[i]; num(`LR ослаблены вдвое, ${x.date}: P500`, x.p, e.p, r4); cat(`LR ослаблены вдвое, ${x.date}: уровень`, `П${x.lvl}`, `П${e.lvl}`); });
+  noSh.forEach((x, i) => { const e = EXPECTED.chronology_no_shtrek[i]; num(`Без «Штрека», ${x.date}: P500`, x.p, e.p, r4); cat(`Без «Штрека», ${x.date}: уровень`, `П${x.lvl}`, `П${e.lvl}`); });
+  const ep = EXPECTED.params;
+  [['TAU', P.TAU], ['RHO_CORR', P.RHO_CORR], ['TH_P1', P.TH_P1], ['TH_P2', P.TH_P2], ['S_REPL', P.S_REPL], ['P0', P.P0]].forEach(([k, v]) => num(`Параметр ${k}`, v, ep[k], x => x));
+  num('Параметр K_арк, зима', P.K_SHTREK.winter, ep.K_SHTREK.winter, x => x);
+  num('Параметр K_арк, лето', P.K_SHTREK.summer, ep.K_SHTREK.summer, x => x);
+  const ms = performance.now() - t0;
+  return { checks, sits, queue, base, half, noSh, ms, pReal };
+}
+const numStr = v => { const t = String(v); const d = t.includes('.') ? t.split('.')[1].length : 0; return fmt(v, d); };
+const dayDiff = (a, b) => { const d = s => { const [dd, mm] = s.split('.').map(Number); return Date.UTC(2025, mm - 1, dd); }; return Math.round((d(b) - d(a)) / 864e5); };
+
+V.test = () => {
+  const T = runTests();
+  const pass = T.checks.filter(c => c.ok).length, total = T.checks.length;
+  const nNum = T.checks.filter(c => c.kind === 'num').length, nCat = total - nNum;
+  const okAll = pass === total;
+  const mark = ok => ok ? '<span class="ok">совпадает ✓</span>' : '<span class="bad">расхождение ✗</span>';
+  let html = `<div id="test-summary" data-pass="${pass}" data-total="${total}" class="summary${okAll ? '' : ' bad'}">
+    <div class="big">${pass} из ${total}<em>${okAll ? 'совпадает с эталоном Python ✓' : 'есть расхождение с эталоном ✗'}</em></div>
+    <p>Сверка с эталоном на Python (calc/agent_ref.py → agent_results.json): ${nNum} чисел с допуском |JS − Python| ≤ 0,001 и ${nCat} категориальных проверок (классы, порядок, метки). JS-значение округляется так же, как в эталоне.</p>
+    <div class="minis"><div><b>${fmt(T.ms, 1)} мс</b><span>прогон теста на устройстве</span></div><div><b>4 + 10</b><span>ситуации и события хронологии</span></div><div><b>0</b><span>сетевых запросов</span></div></div></div>
+  <button class="btn block" style="margin-top:10px" data-act="rerun">Прогнать тест ещё раз</button>`;
+  html += `<section class="sec"><h2>Учебные ситуации С1–С4</h2>`;
+  for (const s of T.sits) {
+    const L = KB.levels[s.level];
+    html += `<div class="panel sit"><h3><span>${s.sd.title}</span>${lvBadge(s.level)}</h3><table class="t"><thead><tr><th>Гипотеза</th><th class="r">JS</th><th class="r">Python</th></tr></thead><tbody>${s.exp.post.map(([name, p]) => {
+      const h = Object.keys(s.sd.names).find(hh => s.sd.names[hh] === name); const js = s.post.find(x => x.h === h).p;
+      return `<tr><td>${esc(name)}</td><td class="r">${pct(js, 2)}</td><td class="r">${pct(p, 2)} ${Math.abs(Math.round(js * 1e4) / 1e4 - p) <= 0.001 ? '<span class="ok">✓</span>' : '<span class="bad">✗</span>'}</td></tr>`; }).join('')}</tbody></table>
+      <div class="facts"><span>EL <b>${fmt(s.el, 1)}</b> тыс. у.е. ${Math.abs(Math.round(s.el * 10) / 10 - s.exp.el) <= 0.001 ? '<span class="ok">✓</span>' : '<span class="bad">✗</span>'}</span><span>${L.code === 'S' ? 'R-S' : 'p ≥ 35 %'}</span><span>${esc(s.exp.alert)}</span></div>
+      ${s.k === 'C4' ? `<p class="small" style="margin-top:6px">Реальный дефект без ложного сезонного сигнала: ${pct(T.pReal)}, EL ${fmt(el(T.pReal, 24, KB.cost.ld, 1), 1)} тыс. у.е. (≈ 1,27 млн у.е.).</p>` : ''}</div>`;
+  }
+  html += `</section><section class="sec"><h2>Очередь смены</h2><div class="panel"><table class="t"><thead><tr><th>#</th><th>Машина</th><th>Класс</th><th class="r">EL</th><th class="r">Сверка</th></tr></thead><tbody>${T.queue.map((q, i) => `<tr><td>${i + 1}</td><td>${q.sd.title}</td><td>${lvBadge(q.level)}</td><td class="r">${fmt(q.el, 1)}</td><td class="r">${q.sd.title === EXPECTED.queue[i][0] ? '<span class="ok">✓</span>' : '<span class="bad">✗</span>'}</td></tr>`).join('')}</tbody></table>
+    <p class="small" style="margin-top:8px">Безопасность первой в 4 из 4: экскаватор с EL в 10 раз больше идёт после трёх S, но в ту же смену. Для С4 в очереди EL по P(дефект есть); EL реального дефекта — 1${NB}270,9 тыс. у.е.</p></div></section>`;
+  html += `<section class="sec"><h2>Хронология Unit Rig МТ3300АС</h2><div class="panel">${riskChart(T.base, { half: T.half, noSh: T.noSh })}
+    <div class="legend"><span><i></i>СЛЕД</span><span><i class="d"></i>LR ослаблены вдвое</span><span><i class="o"></i>без «Штрека»</span><span>пороги: П1 10 %, П2 35 %</span></div></div>
+    <div class="panel" style="margin-top:10px"><table class="t"><thead><tr><th>Дата, мч</th><th>След</th><th class="r">P500</th><th>Ур.</th></tr></thead><tbody>${T.base.map((x, i) => `<tr><td>${x.date}<br><span class="small">${fmtInt(x.mh)}</span></td><td>${esc(x.text)}<br><span class="small">${esc(x.rec)}</span></td><td class="r"><b>${pct(x.p)}</b><br><span class="small">Py ${pct(EXPECTED.chronology[i].p, 2)}</span></td><td>${lvBadge(BY_RANK[x.lvl])}${x.rules.length ? '<br><span class="small">' + x.rules.join(', ') + '</span>' : ''}</td></tr>`).join('')}</tbody></table></div>
+    <div class="minis"><div><b>${dayDiff('05.03', '14.09')} сут</b><span>П1 до второго М5</span></div><div><b>${dayDiff('18.04', '14.09')} сут</b><span>П2, ${fmtInt(6160 - 5455)} мч до М5</span></div><div><b>${dayDiff('30.05', '14.09')} сут</b><span>предзаказ насоса</span></div></div>
+    <p class="small" style="margin-top:8px">Плановое окно ТО 02.08 — за ${dayDiff('02.08', '14.09')} сут до второго М5.</p></section>`;
+  html += `<section class="sec"><h2>Устойчивость вывода</h2><div class="panel"><table class="t"><thead><tr><th>Дата</th><th class="r">База</th><th class="r">LR ÷2 в лог.</th><th class="r">Без «Штрека»</th></tr></thead><tbody>${T.base.map((x, i) => `<tr><td>${x.date}</td><td class="r">${pct(x.p)} П${x.lvl}</td><td class="r">${pct(T.half[i].p)} П${T.half[i].lvl}</td><td class="r">${pct(T.noSh[i].p)} П${T.noSh[i].lvl}</td></tr>`).join('')}</tbody></table>
+    <p class="small" style="margin-top:8px">При вдвое ослабленных весах П2 всё равно 18.04 — по правилу R-03. Без «Штрека» риск 18.04 = ${pct(T.noSh[3].p)}, тоже П2.</p></div></section>`;
+  html += `<details><summary>Все ${total} сверок</summary><div class="inner"><table class="t"><thead><tr><th>Проверка</th><th class="r">JS</th><th class="r">Python</th><th class="r"></th></tr></thead><tbody>${T.checks.map(c => `<tr><td>${esc(c.label)}</td><td class="r">${c.kind === 'num' ? numStr(c.js) : '<span class="small">' + esc(String(c.js).split('|')[0].slice(0, 22)) + (String(c.js).includes('|') ? '…' : '') + '</span>'}</td><td class="r">${c.kind === 'num' ? numStr(c.py) : (String(c.py) === String(c.js) ? '<span class="small">то же</span>' : '<span class="small">' + esc(String(c.py).slice(0, 22)) + '</span>')}</td><td class="r">${c.ok ? '<span class="ok">✓</span>' : '<span class="bad">✗</span>'}</td></tr>`).join('')}</tbody></table></div></details>`;
+  return { title: 'Апробация', sub: 'Тот же алгоритм, что в эталоне Python', html };
+};
+
+V.about = () => {
+  const nSigns = Object.values(KB.sets).reduce((a, s) => a + s.signs.length, 0) + Object.values(KB.riskNodes).reduce((a, s) => a + s.signs.length, 0);
+  const nHyp = Object.values(KB.sets).reduce((a, s) => a + Object.keys(s.priors).length, 0);
+  let res = 0; try { res = performance.getEntriesByType('resource').length; } catch (e) {}
+  const kbBytes = (() => { try { return new TextEncoder().encode(JSON.stringify(KB)).length; } catch (e) { return 0; } })();
+  const yes = t => `<div class="y">${ICON.check}<span>${t}</span></div>`, no = t => `<div class="n">${ICON.P0}<span>${t}</span></div>`;
+  const html = `<section><h2>Как сделан</h2><div class="panel"><dl class="kv">
+    <dt>Язык и технологии</dt><dd>HTML5, CSS3, JavaScript ES2020</dd>
+    <dt>Файлов</dt><dd>1</dd>
+    <dt>Размер файла</dt><dd>≈ ${fmt(SRC_BYTES / 1024, 0)} КБ</dd>
+    <dt>Пакет знаний (JSON)</dt><dd>≈ ${fmt(kbBytes / 1024, 0)} КБ</dd>
+    <dt>Библиотеки, фреймворки</dt><dd>0</dd>
+    <dt>Сетевые запросы</dt><dd>0 (загружено ресурсов: ${res})</dd>
+    <dt>Шрифты</dt><dd>системные</dd>
+    <dt>Хранение</dt><dd>localStorage устройства</dd></dl>
+    <p class="small" style="margin-top:10px">Сеть закрыта политикой безопасности страницы: Content-Security-Policy <span class="mono">default-src 'none'</span> — браузер сам блокирует любой запрос наружу. Запуск на Android: скопировать файл на планшет и открыть в Chrome или Яндекс.Браузере, интернет не нужен.</p></div></section>
+  <section class="sec"><h2>Пакет знаний</h2><p class="small">Объект KB — то, что в целевой версии подписывается и раздаётся на планшеты штатным обновлением ФМП.</p>
+  <pre class="kb">KB = {
+  meta     ${KB.meta.format}, версия ${KB.meta.version}
+  params   τ, ρ, пороги, s, p₀, K_арк, храповик
+  cost     цена часа простоя: 3 группы [К]
+  tav      цикл М5 по моделям: 5 [К/Д]
+  rules    ${Object.keys(KB.rules).length}: ${Object.keys(KB.rules).join(', ')}
+  shtrek   узлы: ${KB.shtrek.truck.length} самосвала + ${KB.shtrek.excavator.length} экскаватора
+  sets     ${Object.keys(KB.sets).length} набора, ${nHyp} гипотез
+  riskNodes ${Object.keys(KB.riskNodes).length} узла с прогнозом 500 мч
+  signs    ${nSigns} признаков с правдоподобиями [Д]
+  chronology ${KB.chronology.length} событий Unit Rig (прил. 06)
+  eto      ${KB.eto.ops.length} операций ЕТО (прил. 05)
+  machines ${KB.machines.length} машин учебной смены
+}</pre></section>
+  <section class="sec"><h2>Алгоритм</h2><p class="small">Тот же, что в эталоне calc/agent_ref.py; считается на устройстве за доли миллисекунды.</p>
+  <div class="formula"><b>Диагноз: наивный Байес с температурой</b>P(H | S) ∝ P(H) · Π P(sᵢ | H)<sup>τ</sup>, τ = 0,6<br><span class="small">В логарифмах, нормировка через максимум; признак без эталона — LR = 1 (R-11).</span></div>
+  <div class="formula"><b>Риск узла на 500 мч</b>L = logit(p₀ · K<sub>арк</sub>) + ρ · Σ ln LRᵢ, P500 = σ(L)<br><span class="small">ρ = 0,85 — если в одном событии больше одного признака; смена сезона сдвигает априор.</span></div>
+  <div class="formula"><b>Ожидаемый ущерб, тыс. у.е.</b>EL = P · (T<sub>ав</sub> − s · T<sub>ав</sub>) · C · k<sub>v</sub></div>
+  <div class="formula"><b>Класс и очередь</b><i>S</i> — сработало <span class="nw">R-S</span>; <i>П2</i> — P ≥ 35 % или <span class="nw">R-03</span>, <span class="nw">R-09</span>; <i>П1</i> — P ≥ 10 % или <span class="nw">R-04…R-07</span>; иначе <i>П0</i>.<br>Очередь лексикографическая: класс, затем EL. Безопасность на деньги не обменивается.</div>
+  <div class="formula"><b>Следующая проверка</b>max ΔH / минуты, ΔH = H(P) − Σ<sub>r</sub> P(r) · H(P | r), бит</div>
+  <div class="formula"><b>Полнота осмотра</b>ИПО = Σ норматива неформальных отметок / Σ норматива 16 операций; отметка быстрее 30 % норматива — «формальная».</div></section>
+  <section class="sec"><h2>Параметры</h2><div class="panel"><table class="t"><tbody>
+    <tr><td>τ, температура Байеса</td><td class="r">0,6</td></tr><tr><td>ρ, поправка на корреляцию</td><td class="r">0,85</td></tr>
+    <tr><td>Пороги П1 / П2</td><td class="r">10 % / 35 %</td></tr><tr><td>s = T<sub>пл</sub> / T<sub>ав</sub></td><td class="r">0,35</td></tr>
+    <tr><td>k<sub>v</sub> самосвалы / погрузочная</td><td class="r">0,85 / 1,0</td></tr><tr><td>p₀ гидронасоса</td><td class="r">4 % <span class="ev d">Д</span></td></tr>
+    <tr><td>K<sub>арк</sub> гидросистемы, зима / лето</td><td class="r">1,20 / 1,13 <span class="ev r">Р</span></td></tr>
+    <tr><td>Фокус-проверки</td><td class="r">≤ 120 с, ≤ 3</td></tr><tr><td>R-03: повтор после ремонта</td><td class="r">≤ 500 мч</td></tr></tbody></table>
+    <p class="small" style="margin-top:8px">K<sub>арк</sub> — программа «Штрек», программа для ЭВМ, зарегистрированная в Роспатенте (свидетельство № 2026695401). Правдоподобия признаков и проверок — экспертные <span class="ev d">Д</span>, калибруются по истории SAP.</p></div></section>
+  <section class="sec"><h2>Что есть и чего нет</h2><div class="panel yesno">
+    ${yes('Очередь смены, паспорт здоровья, наблюдение, диагноз с объяснением, черновик М2, журнал решений механика')}
+    ${yes('Адаптивный ЕТО с храповиком безопасности, ИПО и отметкой «формально»')}
+    ${yes('Регрессионный тест «JS = Python» на С1–С4 и хронологии Unit Rig')}
+    ${no('Голос: в браузере нет офлайн-распознавания. В целевой версии — Vosk small-ru, 45 МБ, Apache 2.0')}
+    ${no('CatBoost: нет размеченных событий. Включается при ≥ 200 подтверждённых событиях на класс узла')}
+    ${no('SAP TORO: в целевой версии — через функциональные модули ФМП')}
+    ${no('Шифрование, MDM, подпись пакета: средствами ФМП в целевой версии')}</div></section>
+  <section class="sec"><h2>Перенос в модуль ФМП</h2><p>Без изменений переносятся формат пакета знаний, параметры и тестовый набор С1–С4 + Unit Rig. Интегратор повторяет движок на платформе и прогоняет тот же тест: числа обязаны совпасть с эталоном Python до 0,001.</p>
+  <div class="panel"><dl class="kv"><dt>Версия</dt><dd>${KB.meta.version}</dd><dt>Дата</dt><dd>${KB.meta.date}</dd><dt>Эталон</dt><dd class="mono">${KB.meta.ref}</dd></dl>
+  <p class="small" style="margin-top:8px">Прототип собран командой POWER RANGERS с помощью ИИ-инструментов, как раскрыто в презентации. Логика и числа проверяются эталоном на Python.</p></div></section>`;
+  return { title: 'О прототипе', sub: 'СЛЕД — Система Локальной Экспертной Диагностики', html };
+};
+V.notfound = () => ({ title: 'Не найдено', sub: '', html: `<p>Такого экрана нет.</p><a class="btn pri block" href="#queue">К очереди смены</a>`, back: '#queue' });
+
+/* =====================================================================
+   РОУТЕР, СОБЫТИЯ
+   ===================================================================== */
+const $view = document.getElementById('view'), $top = document.getElementById('top');
+let tickTimer = null, lastRoute = '';
+function route() {
+  const h = (location.hash || '#queue').slice(1);
+  const i = h.indexOf('-');
+  const name = i < 0 ? h : h.slice(0, i), id = i < 0 ? '' : h.slice(i + 1);
+  const fn = V[name];
+  if (lastRoute !== h) UI.disagree = false;
+  const out = fn ? fn(id) : V.notfound();
+  const theme = document.documentElement.dataset.theme;
+  $top.innerHTML = `${out.back ? `<a class="ibtn" href="${out.back}" aria-label="Назад">${ICON.back}</a>` : `<span class="mark" aria-hidden="true">${ICON.mark}</span>`}
+    <div class="ttl"><b>${esc(out.title)}</b><span>${esc(out.sub || '')}</span></div>
+    <button class="ibtn" data-act="theme" aria-label="${theme === 'dark' ? 'Светлая тема' : 'Тёмная тема'}">${theme === 'dark' ? ICON.sun : ICON.moon}</button>`;
+  const keep = lastRoute === h ? $view.scrollTop : 0;
+  $view.innerHTML = out.html;
+  $view.scrollTop = keep;
+  lastRoute = h;
+  const tab = ['test', 'about'].includes(name) ? name : 'queue';
+  document.querySelectorAll('.tabs a').forEach(a => a.setAttribute('aria-current', a.dataset.tab === tab ? 'page' : 'false'));
+  clearInterval(tickTimer);
+  if (out.tick) tickTimer = setInterval(() => { if (location.hash.startsWith('#checklist')) route(); }, 1000);
+  document.title = `СЛЕД — ${out.title}`;
+}
+function toast(t) { const el = document.getElementById('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 2200); }
+function now() { const d = new Date(); return d.toLocaleDateString('ru-RU') + ' ' + d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }); }
+function journal(m, decision, reason) {
+  const r = evaluate(m);
+  const j = store.get('journal', []);
+  j.push({ machine: m.id, when: now(), ts: Date.now(), kb: KB.meta.version, decision, reason: reason || '', level: r.level, top: r.top.name, p: r.top.p, el: r.el, inputs: r.obs });
+  store.set('journal', j);
+}
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-act]'); if (!t) return;
+  const act = t.dataset.act, id = t.dataset.id, v = t.dataset.v, m = id ? M(id) : null;
+  if (act === 'theme') { const nt = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = nt; store.set('theme', nt); route(); return; }
+  if (act === 'season') { UI.season[id] = v; route(); return; }
+  if (act === 'chrono') { UI.chronoSel = v; route(); return; }
+  if (act === 'sys') { const d = UI.draft[id]; d.sys = v; const cur = currentObs(m); d.signs = new Set(v === cur.sys ? cur.signs : (v === defaultObs(m).sys ? defaultObs(m).signs : [])); route(); return; }
+  if (act === 'sign') { const d = UI.draft[id]; d.signs.has(v) ? d.signs.delete(v) : d.signs.add(v); t.setAttribute('aria-pressed', d.signs.has(v)); return; }
+  if (act === 'evaluate') {
+    const d = UI.draft[id]; const nums = {}; for (const k of ['liters', 'refills', 'temp', 'mh']) if (d.nums[k] !== '' && d.nums[k] != null) nums[k] = Number(d.nums[k]);
+    store.set('obs.' + id, { sys: d.sys, signs: [...d.signs], nums, src: now() }); delete UI.draft[id];
+    location.hash = '#diag-' + id; return;
+  }
+  if (act === 'resetobs') { try { localStorage.removeItem('sled.obs.' + id); } catch (er) {} delete MEM['obs.' + id]; delete UI.draft[id]; route(); toast('Возвращён учебный набор'); return; }
+  if (act === 'agree') { journal(m, 'agree'); UI.disagree = false; route(); toast('Записано: механик согласен'); return; }
+  if (act === 'disagree') { UI.disagree = !UI.disagree; route(); return; }
+  if (act === 'reason') { journal(m, 'disagree', v); UI.disagree = false; route(); toast('Записано: не согласен — ' + lc(v)); return; }
+  if (act === 'copy') { const ta = document.getElementById('m2'); ta.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (er) {} toast(ok ? 'Текст М2 скопирован' : 'Выделено — скопируйте вручную'); return; }
+  if (act === 'etostart') { const st = etoState(m); st.start = Date.now(); store.set('eto.' + id, st); route(); return; }
+  if (act === 'mark') {
+    const st = etoState(m); const r = evaluate(m); const plan = etoPlan(m, r);
+    const o = etoSeq(plan).find(x => x.n === v); const nowTs = Date.now(); const dur = Math.round((nowTs - lastMarkTs(st)) / 1000);
+    st.marks[v] = { ts: nowTs, dur, formal: !o.focus && dur < o.s * P.FORMAL }; store.set('eto.' + id, st); route(); return;
+  }
+  if (act === 'etodec') { const st = etoState(m); st.decision = v; store.set('eto.' + id, st); route(); return; }
+  if (act === 'etoclose') { const st = etoState(m); const plan = etoPlan(m, evaluate(m)); st.ipo = etoIPO(plan, st); st.closed = true; store.set('eto.' + id, st); route(); toast('ЕТО закрыто, ИПО ' + pct(st.ipo, 0)); return; }
+  if (act === 'etoreset') { try { localStorage.removeItem('sled.eto.' + id); } catch (er) {} delete MEM['eto.' + id]; route(); return; }
+  if (act === 'rerun') { route(); toast('Тест прогнан заново'); return; }
+});
+document.addEventListener('input', e => { const t = e.target; if (t.dataset && t.dataset.num) { const d = UI.draft[t.dataset.id]; if (d) d.nums[t.dataset.num] = t.value; } });
+document.documentElement.dataset.theme = (new URLSearchParams(location.search).get('theme') || store.get('theme', 'dark')) === 'light' ? 'light' : 'dark';
+/* режим снимка экрана: ?w=412 фиксирует ширину телефона (headless-браузер не даёт окно уже ~500 px) */
+(() => { const w = Number(new URLSearchParams(location.search).get('w')); if (w >= 320 && w <= 600) document.documentElement.classList.add('shot'), document.documentElement.style.setProperty('--shot-w', w + 'px'); })();
+window.addEventListener('hashchange', route);
+route();
+</script>
+</body>
+</html>
